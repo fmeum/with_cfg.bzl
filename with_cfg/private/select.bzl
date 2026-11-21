@@ -16,12 +16,50 @@ def _condition(key):
         return key
     fail("Expected a select condition, got {}".format(key))
 
-def map_parsed_select(func, value):
-    items = [
+def _map_select_pieces(func, value):
+    return [
         (True, _map_selected(func, item[1])) if item[0] == True else (False, func(item[1]))
         for item in decompose_select_elements(value)
-    ]  # type: list[_Piece[R, dict[str | Label, R]]]
+    ]
 
+def map_parsed_select(func, value):
+    return _compose_mapped(_map_select_pieces(func, value), _select_values, _join_dynamic)
+
+def map_string_list_select(func, value):
+    """Maps each decoded piece to a string list and concatenates the results."""
+    return _compose_mapped(_map_select_pieces(func, value), _select_string_lists, _join_string_lists)
+
+def map_dict_attr(func, attribute):
+    """Maps a plain or configurable dictionary without losing its selector kind."""
+    if not is_select(attribute):
+        return func(attribute)
+    return _compose_mapped(_map_select_pieces(func, attribute), _select_dicts, _join_dicts)
+
+def _select_values(branches):
+    return select(branches)
+
+def _select_string_lists(branches):
+    return select(branches)
+
+def _select_dicts(branches):
+    return select(branches)
+
+def _join_dynamic(result, part, prepend, use_union):
+    # Only the first mapped branch determines Bazel's native selector kind.
+    # An arbitrary callback result has no statically known operator. Keep this
+    # boundary explicit; known list and dictionary consumers use checked joins.
+    if use_union:
+        return part | result if prepend else result | part  # ty: ignore[unsupported-operator, unsound-return, non-static-type]
+    return part + result if prepend else result + part  # ty: ignore[unsupported-operator, unsound-return, non-static-type]
+
+def _join_string_lists(result, part, prepend, _use_union):
+    return part + result if prepend else result + part
+
+def _join_dicts(result, part, prepend, _use_union):
+    return part | result if prepend else result | part
+
+def _compose_mapped(items, make_selected, join):
+    # Mapping has finished before composition: each callback ran exactly once.
     # The first selected branch fixes the operator Bazel uses for the whole value.
     anchor = None
     for index, item in enumerate(items):
@@ -31,23 +69,15 @@ def map_parsed_select(func, value):
     if anchor == None:
         fail("Expected a select")
     index, branches = anchor
-    result = select(branches)
+    result = make_selected(branches)
     use_union = type(branches.values()[0]) == "dict"
-
-    def join(result, part, prepend):
-        # type: (select[R], R | select[R], bool) -> select[R]
-        # Bazel chooses the operator from the first branch. Its kind is known only
-        # after decoding the select; the type of each individual piece is a union.
-        if use_union:
-            return part | result if prepend else result | part  # ty: ignore[unsupported-operator, unsound-return-statement, non-static-type]
-        return part + result if prepend else result + part  # ty: ignore[unsupported-operator, unsound-return-statement, non-static-type]
 
     for piece in reversed(items[:index]):
         if piece[0] == False:
-            result = join(result, piece[1], True)
+            result = join(result, piece[1], True, use_union)
     for piece in items[index + 1:]:
-        part = select(piece[1]) if piece[0] == True else piece[1]
-        result = join(result, part, False)
+        part = make_selected(piece[1]) if piece[0] == True else piece[1]
+        result = join(result, part, False, use_union)
     return result
 
 def decompose_select_elements(value):

@@ -35,13 +35,12 @@ complexities handled by the functions in this file:
 
 load(":providers.bzl", "ArgsInfo")
 load(":rewrite.bzl", "rewrite_locations_in_single_value", "rewrite_locations_in_string_dict", "rewrite_locations_in_string_list")
-load(":select.bzl", "map_parsed_select")
+load(":select.bzl", "map_string_list_select")
 load(":utils.bzl", "is_select")
 
 visibility("private")
 
 def rewrite_args(name, args, make_filegroup):
-    # type: (str, _PlainArgs | select[list[str] | Mapping[str, object] | None], _MakeFilegroup) -> tuple[_PlainArgs | select[list[str]], list[Label]]
     rewriter = _make_arg_rewriter(name, make_filegroup)
     if not is_select(args):
         if not args:
@@ -57,7 +56,7 @@ def rewrite_args(name, args, make_filegroup):
             return args, rewriter.labels
         return rewrite_locations_in_string_list(args, rewriter.label), rewriter.labels
 
-    return map_parsed_select(rewriter.selected_list, args), rewriter.labels
+    return map_string_list_select(rewriter.selected_list, args), rewriter.labels
 
 def _make_arg_rewriter(name, make_filegroup):
     seen_labels = {}  # type: dict[str, None]

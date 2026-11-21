@@ -1,6 +1,6 @@
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load(":providers.bzl", "FrontendInfo")
-load(":select.bzl", "map_attr")
+load(":select.bzl", "map_dict_attr")
 
 visibility("private")
 
@@ -8,8 +8,8 @@ visibility("private")
 # Use native return annotations when Bazel can distinguish a concrete dictionary
 # from a configurable dictionary. This callback allocates a fresh dictionary.
 def filter_exec_properties(value):
-    # type: (object) -> ExactDict[str, str] | select[dict[str, str]]
-    return map_attr(_filter_exec_property_dict, value)
+    # type: (object) -> ExactDict[str, str] | select[dict[str, str], Literal["dict"]]
+    return map_dict_attr(_filter_exec_property_dict, value)
 
 def _filter_exec_property_dict(value):
     # type: (object) -> ExactDict[str, str]
@@ -29,7 +29,6 @@ def _filter_exec_property_dict(value):
     return result
 
 def get_frontend(*, executable, test):
-    # type: (bool, bool) -> _AliasFrontend | _ExecutableFrontend | _TestFrontend
     if test:
         return _frontend_test
     elif executable:

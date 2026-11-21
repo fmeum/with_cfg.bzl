@@ -2,21 +2,36 @@
 
 load(
     ":select.bzli",
+    _CompoundValue = "CompoundValue",
     _Dependency = "DependencyLabel",
+    _ParsedElement = "ParsedElement",
     _LocationValue = "LocationValue",
     _ReplacedDependency = "DependencyValue",
 )
 
-# TODO(https://github.com/bazelbuild/bazel/pull/30373): Move the generic rewrite signatures
-# to rewrite.bzl once the minimum Bazel accepts type parameters on def. Signature comments
-# cannot bind T at each call.
+# The companion exposes overloads and shared aliases for parsed selector values.
+# Signature comments alone cannot declare that overload set.
 def rewrite_locations_in_attr[T](value: T, label_rewriter: Callable[[str], str]) -> T | str | list[object] | dict[object, object] | select[_LocationValue]: ...
 
+@overload
+def _rewrite_locations_in_value(value: _ParsedElement, label_rewriter: Callable[[str], str]) -> _ParsedElement: ...
+@overload
+def _rewrite_locations_in_value[T](
+        value: T,
+        label_rewriter: Callable[[str], str],
+) -> T | str | list[object] | dict[object, object]: ...
 def _rewrite_locations_in_value[T](
         value: T,
         label_rewriter: Callable[[str], str],
 ) -> T | str | list[object] | dict[object, object]: ...
 
+@overload
+def _rewrite_locations_in_list_or_single_value(value: _CompoundValue, label_rewriter: Callable[[str], str]) -> _CompoundValue: ...
+@overload
+def _rewrite_locations_in_list_or_single_value[T](
+        value: T,
+        label_rewriter: Callable[[str], str],
+) -> T | str | list[object]: ...
 def _rewrite_locations_in_list_or_single_value[T](
         value: T,
         label_rewriter: Callable[[str], str],
@@ -43,3 +58,5 @@ def rewrite_dependency_attrs[M: Mapping[str, object]](
         reset_target: _ResetTarget,
         name: str,
 ) -> M | dict[str, object]: ...
+
+def _replace_dep_value(value: object, replace: Callable[[object], _Dependency]) -> _ReplacedDependency: ...

@@ -20,7 +20,11 @@ def rewrite_locations_in_attr(value, label_rewriter):
     if not is_select(value):
         return _rewrite_locations_in_value(value, label_rewriter)
 
-    return map_parsed_select(lambda item: _rewrite_locations_in_value(item, label_rewriter), value)
+    def rewrite_value(item):
+        # type: (_ParsedElement) -> _ParsedElement
+        return _rewrite_locations_in_value(item, label_rewriter)
+
+    return map_parsed_select(rewrite_value, value)
 
 def rewrite_locations_in_string_list(value, label_rewriter):
     # type: (object, Callable[[str], str]) -> list[str]
@@ -157,10 +161,13 @@ def rewrite_dependency_labels(value, *, label_map, reset_target, name):
     if not is_select(value):
         return _replace_dep_value(value, replace)
 
-    return map_parsed_select(lambda dep: _replace_dep_value(dep, replace), value)
+    def replace_parsed(dep):
+        # type: (_ParsedElement) -> _ReplacedDependency
+        return _replace_dep_value(dep, replace)
+
+    return map_parsed_select(replace_parsed, value)
 
 def _replace_dep_value(value, replace):
-    # type: (object, Callable[[object], _Dependency]) -> _ReplacedDependency
     if value == None:
         return None
     if type(value) == "list":

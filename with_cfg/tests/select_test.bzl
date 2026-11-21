@@ -6,7 +6,9 @@ load(
     "consume_single_value",
     "decompose_select_elements",
     "map_attr",
+    "map_dict_attr",
     "map_parsed_select",
+    "map_string_list_select",
 )
 
 _CONSUME_SINGLE_VALUE_TEST_CASES = [
@@ -84,7 +86,7 @@ def _string(value):
         fail("expected a string, got {}".format(value))
     return value
 
-def _map_select_order_test(env):
+def _map_select_order_test(env, mapper = map_parsed_select):
     values = ["first"] + (["second"] + select({"//conditions:default": ["selected"], ":unset": None, ":other": ["other"]})) + ["last"]
     calls = []  # type: list[object]
 
@@ -97,7 +99,7 @@ def _map_select_order_test(env):
             fail("expected a list of strings, got {}".format(value))
         return [_string(item).upper() for item in value]
 
-    mapped = map_parsed_select(uppercase, values)
+    mapped = mapper(uppercase, values)
     env.expect.that_collection(calls).contains_exactly([
         ["first"],
         ["second"],
@@ -112,7 +114,7 @@ def _map_select_order_test(env):
         for value in (element["//conditions:default"] if in_select else element)
     ]).contains_exactly(["FIRST", "SECOND", "SELECTED", "LAST"]).in_order()
 
-def _map_select_dict_test(env):
+def _map_select_dict_test(env, mapper = map_attr):
     first = {"first": "one", "prefix": "first", "shared": "first"}
     second = {"second": "two", "prefix": "second", "shared": "second"}
     selected = select({"//conditions:default": {"selected": "three", "shared": "selected"}})
@@ -127,7 +129,7 @@ def _map_select_dict_test(env):
             fail("expected a dictionary of strings, got {}".format(value))
         return {_string(key): _string(item).upper() for key, item in value.items()}
 
-    mapped = map_attr(uppercase, value)
+    mapped = mapper(uppercase, value)
     env.expect.that_collection(calls).contains_exactly([
         first,
         second,
@@ -245,6 +247,12 @@ def _map_none_first_dict_test(env):
         (True, {":second": {}, "//conditions:default": {"second": "two"}}),
     ]).in_order()
 
+def _map_string_list_select_test(env):
+    _map_select_order_test(env, map_string_list_select)
+
+def _map_dict_attr_test(env):
+    _map_select_dict_test(env, map_dict_attr)
+
 def select_test_suite(name):
     test_suite(
         name = name,
@@ -261,6 +269,8 @@ def select_test_suite(name):
             _map_nullable_select_test,
             _map_select_order_test,
             _map_select_dict_test,
+            _map_string_list_select_test,
+            _map_dict_attr_test,
             _map_none_first_dict_test,
         ],
     )

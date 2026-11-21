@@ -18,7 +18,54 @@ class _ArgsAspectContext(Protocol):
 class _MakeFilegroup(Protocol):
     def __call__(self, *, name: str, srcs: list[str], output_group: str) -> object: ...
 
-type _PlainArgs = str | list[str] | Mapping[str, object] | tuple[str, ...] | None
+@overload
+def rewrite_args(
+        name: str,
+        args: str,
+        make_filegroup: _MakeFilegroup,
+) -> tuple[str, list[Label]]: ...
+
+@overload
+def rewrite_args(
+        name: str,
+        args: Mapping[str, object],
+        make_filegroup: _MakeFilegroup,
+) -> tuple[Mapping[str, object], list[Label]]: ...
+
+@overload
+def rewrite_args(
+        name: str,
+        args: tuple[str, ...],
+        make_filegroup: _MakeFilegroup,
+) -> tuple[tuple[str, ...], list[Label]]: ...
+
+@overload
+def rewrite_args(
+        name: str,
+        args: list[str],
+        make_filegroup: _MakeFilegroup,
+) -> tuple[list[str], list[Label]]: ...
+
+@overload
+def rewrite_args(
+        name: str,
+        args: None,
+        make_filegroup: _MakeFilegroup,
+) -> tuple[None, list[Label]]: ...
+
+@overload
+def rewrite_args(
+        name: str,
+        args: select[list[str] | Mapping[str, object] | None],
+        make_filegroup: _MakeFilegroup,
+) -> tuple[select[list[str]], list[Label]]: ...
+
+def rewrite_args(
+        name: str,
+        args: str | list[str] | Mapping[str, object] | tuple[str, ...] | select[list[str] | Mapping[str, object] | None] | None,
+        make_filegroup: _MakeFilegroup,
+) -> tuple[str | list[str] | Mapping[str, object] | tuple[str, ...] | select[list[str]] | None, list[Label]]: ...
+
 
 def _make_arg_rewriter(name: str, make_filegroup: _MakeFilegroup) -> struct[{
     "label": Callable[[str], str],
