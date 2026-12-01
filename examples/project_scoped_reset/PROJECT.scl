@@ -1,0 +1,3 @@
+# A project-scoped setting declared under this file is reset to its default on
+# targets in other repositories, such as @project_scoped_reset_external.
+project = {"active_directories": {"default": ["//project_scoped_reset"]}}

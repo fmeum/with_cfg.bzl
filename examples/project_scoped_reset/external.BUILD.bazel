@@ -1,0 +1,6 @@
+genrule(
+    name = "outside",
+    outs = ["outside.txt"],
+    cmd = "touch $@",
+    visibility = ["//visibility:public"],
+)

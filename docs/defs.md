@@ -9,7 +9,7 @@
 <pre>
 load("@with_cfg.bzl", "original_settings")
 
-original_settings(*, <a href="#original_settings-name">name</a>)
+original_settings(*, <a href="#original_settings-name">name</a>, <a href="#original_settings-scope">scope</a>)
 </pre>
 
 Stores the original settings modified by a "resettable" rule constructed with `with_cfg`.
@@ -48,6 +48,7 @@ original_settings(
 | Name  | Description | Default Value |
 | :------------- | :------------- | :------------- |
 | <a id="original_settings-name"></a>name |  The name of the target.   |  none |
+| <a id="original_settings-scope"></a>scope |  The `scope` of the setting, as on bazel_skylib's build settings. The resettable rule's transition sets this setting together with the settings it modifies, so give it the same scope as those. If they are all `scope = "project"`, pass `"project"` so that the transition does not reconfigure targets in other repositories. If unset, the setting gets the default scope.   |  `None` |
 
 
 <a id="with_cfg"></a>

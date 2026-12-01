@@ -1,0 +1,41 @@
+load("@bazel_features//:features.bzl", "bazel_features")
+load("@with_cfg.bzl", "original_settings")
+load(":defs.bzl", "empty_file", "project_filegroup", "project_flag", "same_configuration_test")
+
+project_flag(
+    name = "flag",
+    build_setting_default = False,
+    scope = "project",
+)
+
+# The transition sets this setting too, so it needs the same scope as `:flag`.
+# Without it, targets in other repositories would be configured a second time
+# with only this setting changed.
+original_settings(
+    name = "project_filegroup_original_settings",
+    scope = "project",
+)
+
+empty_file(name = "inside")
+
+project_filegroup(
+    name = "transitioned",
+    srcs = [
+        ":inside",
+        "@project_scoped_reset_external//:outside",
+    ],
+)
+
+same_configuration_test(
+    name = "project_scoped_reset_test",
+    size = "small",
+    different = [":inside"],
+    same = ["@project_scoped_reset_external//:outside"],
+    # Bazel resets project-scoped settings at a repository boundary as of 9.0.
+    # bazel_features has no entry for that, so this keys off one that was added
+    # in the 9.0 prereleases.
+    target_compatible_with = [] if bazel_features.rules.no_struct_field_denylist else ["@platforms//:incompatible"],
+    transitioned = ":transitioned",
+)
+
+exports_files(["external.BUILD.bazel"])

@@ -55,3 +55,12 @@ http_archive(
 
 # Deps only required by legacy_remote_java_tools.
 bazel_dep(name = "protobuf", version = "33.5", repo_name = "com_google_protobuf")
+
+# A repository outside the project of //project_scoped_reset.
+new_local_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:local.bzl", "new_local_repository")
+
+new_local_repository(
+    name = "project_scoped_reset_external",
+    build_file = "//project_scoped_reset:external.BUILD.bazel",
+    path = "project_scoped_reset/empty",
+)
