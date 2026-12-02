@@ -107,7 +107,10 @@ def _transition_base_impl(settings, attr, *, operations, original_settings_label
             #   the middle). We conservatively choose to fail in this situation as it is unclear how
             #   we should update the original settings.
             real_settings = {k: v for k, v in settings.items() if k != original_settings_label_str}
-            if real_settings == new_settings:
+
+            # Bazel passes the values of some native options, such as --compilation_mode, as special
+            # types that don't compare equal to the strings the transition sets them to.
+            if _normalize_settings(real_settings) == _normalize_settings(new_settings):
                 new_settings[original_settings_label_str] = original_settings
             else:
                 fail(
@@ -141,15 +144,17 @@ _STARLARK_TYPES = {
 }
 
 def _encode_settings(settings):
+    return json.encode(_normalize_settings(settings))
+
+def _normalize_settings(settings):
     # Certain setting values supplied by Bazel are special StarlarkValue types and thus unsupported
     # by json.encode. We work around this by converting everything that isn't a native Starlark
     # type to a string. This also applies to the elements of list-valued settings such as
     # --platforms, which contain Labels.
-    fixed_settings = {
+    return {
         k: _encode_single_setting(v)
         for k, v in settings.items()
     }
-    return json.encode(fixed_settings)
 
 def _encode_single_setting(value):
     if is_list(value):
