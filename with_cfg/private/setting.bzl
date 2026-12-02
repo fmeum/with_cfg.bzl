@@ -1,3 +1,4 @@
+load("@hash63.bzl", "hash63")
 load(":select.bzl", "decompose_select_elements")
 load(":utils.bzl", "is_bool", "is_int", "is_label", "is_list", "is_select", "is_string")
 
@@ -28,7 +29,7 @@ def validate_and_get_attr_name(setting):
         # buildifier: disable=no-effect
         setting.repo_name
 
-        return make_valid_identifier("{}_{}".format(hash(str(setting)), setting.name))
+        return make_valid_identifier("{}_{}".format(hash63(str(setting)), setting.name))
     elif is_string(setting):
         if setting.startswith("//command_line_option:"):
             fail("Invalid setting \"{}\", did you mean \"{}\"?".format(setting, setting[len("//command_line_option:"):]))

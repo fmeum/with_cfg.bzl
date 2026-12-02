@@ -97,6 +97,7 @@ bzl_library(
     deps = [
         ":select",
         ":utils",
+        "@hash63.bzl//:hash63",
     ],
 )
 
