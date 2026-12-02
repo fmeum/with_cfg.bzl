@@ -9,7 +9,7 @@
 <pre>
 load("@with_cfg.bzl", "original_settings")
 
-original_settings(*, <a href="#original_settings-name">name</a>)
+original_settings(*, <a href="#original_settings-name">name</a>, <a href="#original_settings-scope">scope</a>)
 </pre>
 
 Stores the original settings modified by a "resettable" rule constructed with `with_cfg`.
@@ -41,6 +41,12 @@ original_settings(
 )
 ```
 
+The original values are kept in two build settings: `<name>` for user-defined build settings
+and `<name>_native` for native Bazel options. With Bazel 9 and later, each of them is reset at
+the same boundaries as the settings it records, so that it doesn't configure targets below them
+a second time and doesn't reset settings to values that no longer apply. The one for native
+options has `scope = "target"` since the exec transition replaces almost all of them.
+
 
 **PARAMETERS**
 
@@ -48,6 +54,7 @@ original_settings(
 | Name  | Description | Default Value |
 | :------------- | :------------- | :------------- |
 | <a id="original_settings-name"></a>name |  The name of the target.   |  none |
+| <a id="original_settings-scope"></a>scope |  The `scope` of the build setting that records the original values of user-defined build settings, as on bazel_skylib's build settings. Set this if all user-defined build settings modified by the resettable rule have the same explicit `scope`, for example `"project"` if they are project-scoped under the same `PROJECT.scl` file as this target. Leave it unset if they don't specify a `scope`. Only has an effect with Bazel 9 and later.   |  `None` |
 
 
 <a id="with_cfg"></a>

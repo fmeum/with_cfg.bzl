@@ -105,6 +105,7 @@ bzl_library(
     srcs = ["transition.bzl"],
     visibility = ["//with_cfg:__subpackages__"],
     deps = [
+        ":original_settings_rule",
         ":setting",
         ":utils",
     ],

@@ -1,15 +1,18 @@
+load(":original_settings_rule.bzl", "native_original_settings_label")
 load(":setting.bzl", "validate_and_get_attr_name")
 load(":utils.bzl", "is_label", "is_list", "is_string")
 
 visibility("private")
 
+_NATIVE_PREFIX = "//command_line_option:"
+
 def make_transition(*, operations, original_settings_label):
-    keys = [_get_settings_key(setting) for setting in operations]
-    if original_settings_label:
-        keys.append(str(original_settings_label))
+    settings_keys = [_get_settings_key(setting) for setting in operations]
+    records = _get_records(settings_keys, original_settings_label) if original_settings_label else []
+    keys = settings_keys + [record.key for record in records]
     implementation = _make_transition_impl(
         operations = operations,
-        original_settings_label = original_settings_label,
+        records = records,
     )
     return transition(
         implementation = implementation,
@@ -17,28 +20,37 @@ def make_transition(*, operations, original_settings_label):
         outputs = keys,
     )
 
-def _make_transition_impl(*, operations, original_settings_label):
+def _get_records(settings_keys, original_settings_label):
+    # Native options and user-defined build settings are recorded separately since Bazel resets
+    # them at different boundaries. See original_settings_rule.bzl.
+    native_keys = [key for key in settings_keys if key.startswith(_NATIVE_PREFIX)]
+    starlark_keys = [key for key in settings_keys if not key.startswith(_NATIVE_PREFIX)]
+    records = []
+    if starlark_keys:
+        records.append(struct(
+            key = str(original_settings_label),
+            settings_keys = starlark_keys,
+        ))
+    if native_keys:
+        records.append(struct(
+            key = str(native_original_settings_label(original_settings_label)),
+            settings_keys = native_keys,
+        ))
+    return records
+
+def _make_transition_impl(*, operations, records):
     return lambda settings, attr: _transition_base_impl(
         settings,
         attr,
         operations = operations,
-        original_settings_label = original_settings_label,
+        records = records,
     )
 
-def _transition_base_impl(settings, attr, *, operations, original_settings_label):
+def _transition_base_impl(settings, attr, *, operations, records):
     # internal_only_reset may be missing if this transition is attached to an extended rule rather
     # than a transitioning alias.
-    if original_settings_label and getattr(attr, "internal_only_reset", False):
-        original_settings = settings[str(original_settings_label)]
-        if original_settings:
-            # The reset rule is used in the transitive closure of the transitioning rule. Reset the
-            # settings to the recorded original values.
-            return json.decode(original_settings)
-        else:
-            # The reset rule is used in the untransitioned (e.g. the top-level) configuration. We do
-            # not want to force users to tag the reset rule target as "manual", so we just make the
-            # transition a no-op.
-            return {}
+    if records and getattr(attr, "internal_only_reset", False):
+        return _reset(settings, records)
 
     new_settings = {}
     for setting, operation in operations.items():
@@ -92,10 +104,8 @@ def _transition_base_impl(settings, attr, *, operations, original_settings_label
         else:
             fail("Unknown operation: {}".format(operation))
 
-    if original_settings_label:
-        original_settings_label_str = str(original_settings_label)
-        original_settings = settings[original_settings_label_str]
-
+    for record in records:
+        original_settings = settings[record.key]
         if original_settings:
             # If the transitioning rule is used again in the transitive closure, we distinguish
             # between two cases:
@@ -106,12 +116,13 @@ def _transition_base_impl(settings, attr, *, operations, original_settings_label
             #   on another java_21_library with an unrelated transition on java_runtime_version in
             #   the middle). We conservatively choose to fail in this situation as it is unclear how
             #   we should update the original settings.
-            real_settings = {k: v for k, v in settings.items() if k != original_settings_label_str}
+            real_settings = {k: settings[k] for k in record.settings_keys}
+            transitioned_settings = {k: new_settings[k] for k in record.settings_keys}
 
             # Bazel passes the values of some native options, such as --compilation_mode, as special
             # types that don't compare equal to the strings the transition sets them to.
-            if _normalize_settings(real_settings) == _normalize_settings(new_settings):
-                new_settings[original_settings_label_str] = original_settings
+            if _normalize_settings(real_settings) == _normalize_settings(transitioned_settings):
+                new_settings[record.key] = original_settings
             else:
                 fail(
                     ("Cannot transition {} to {} because the original settings are not empty: {}." +
@@ -120,21 +131,42 @@ def _transition_base_impl(settings, attr, *, operations, original_settings_label
                      "supported. Please file an issue at https://github.com/fmeum/with_cfg.bzl " +
                      "to explain your use case.").format(
                         real_settings,
-                        new_settings,
+                        transitioned_settings,
                         original_settings,
                     ),
                 )
-
         else:
-            new_settings[str(original_settings_label)] = _encode_settings(settings)
+            new_settings[record.key] = _encode_settings({k: settings[k] for k in record.settings_keys})
 
+    return new_settings
+
+def _reset(settings, records):
+    new_settings = {}
+    for record in records:
+        original_settings = settings[record.key]
+        if original_settings:
+            new_settings.update(json.decode(original_settings))
+            new_settings[record.key] = ""
+    if not new_settings:
+        # The reset rule is used in the untransitioned (e.g. the top-level) configuration. We do
+        # not want to force users to tag the reset rule target as "manual", so we just make the
+        # transition a no-op.
+        return {}
+
+    # A record that is empty while another one isn't has been reset at a boundary (e.g. an exec
+    # transition) that also reset the settings it held, so they keep their current values.
+    for record in records:
+        if record.key not in new_settings:
+            new_settings[record.key] = settings[record.key]
+            for key in record.settings_keys:
+                new_settings[key] = settings[key]
     return new_settings
 
 def _get_settings_key(setting):
     if is_label(setting):
         return str(setting)
     elif is_string(setting):
-        return "//command_line_option:" + setting
+        return _NATIVE_PREFIX + setting
     else:
         fail("Expected Label or string, got: {} ({})".format(setting, type(setting)))
 
