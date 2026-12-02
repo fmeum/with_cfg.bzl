@@ -1,4 +1,5 @@
-load(":original_settings_rule.bzl", "native_original_settings_label")
+load(":exec_options.bzl", "EXEC_PRESERVED_NATIVE_OPTIONS")
+load(":original_settings_rule.bzl", "SCOPES", _record_label = "original_settings_label")
 load(":setting.bzl", "validate_and_get_attr_name")
 load(":utils.bzl", "is_label", "is_list", "is_string")
 
@@ -6,9 +7,12 @@ visibility("private")
 
 _NATIVE_PREFIX = "//command_line_option:"
 
-def make_transition(*, operations, original_settings_label):
+def make_transition(*, operations, original_settings_label, scopes = {}):
     settings_keys = [_get_settings_key(setting) for setting in operations]
-    records = _get_records(settings_keys, original_settings_label) if original_settings_label else []
+    if original_settings_label:
+        records = _get_records(settings_keys, original_settings_label, scopes)
+    else:
+        records = []
     keys = settings_keys + [record.key for record in records]
     implementation = _make_transition_impl(
         operations = operations,
@@ -20,23 +24,40 @@ def make_transition(*, operations, original_settings_label):
         outputs = keys,
     )
 
-def _get_records(settings_keys, original_settings_label):
-    # Native options and user-defined build settings are recorded separately since Bazel resets
-    # them at different boundaries. See original_settings_rule.bzl.
-    native_keys = [key for key in settings_keys if key.startswith(_NATIVE_PREFIX)]
-    starlark_keys = [key for key in settings_keys if not key.startswith(_NATIVE_PREFIX)]
-    records = []
-    if starlark_keys:
-        records.append(struct(
-            key = str(original_settings_label),
-            settings_keys = starlark_keys,
-        ))
-    if native_keys:
-        records.append(struct(
-            key = str(native_original_settings_label(original_settings_label)),
-            settings_keys = native_keys,
-        ))
-    return records
+def _get_records(settings_keys, original_settings_label, scopes):
+    scopes_by_key = {}
+    for setting, scope in scopes.items():
+        key = _get_settings_key(setting)
+        if key not in settings_keys:
+            fail("resettable() got a scope for {}, which this rule doesn't modify".format(setting))
+        if scope not in SCOPES:
+            fail("resettable() got scope {} for {}, expected one of {}".format(repr(scope), setting, SCOPES))
+        if scope == "project" and key.startswith(_NATIVE_PREFIX):
+            fail("resettable() got scope \"project\" for {}, but native options can't be project-scoped".format(setting))
+        scopes_by_key[key] = scope
+
+    # Settings are recorded separately per scope since Bazel resets them at different boundaries.
+    # See original_settings_rule.bzl.
+    keys_by_scope = {}
+    for key in settings_keys:
+        keys_by_scope.setdefault(_get_scope(key, scopes_by_key), []).append(key)
+    return [
+        struct(
+            key = str(_record_label(original_settings_label, scope)),
+            settings_keys = keys_by_scope[scope],
+        )
+        for scope in [None] + SCOPES
+        if scope in keys_by_scope
+    ]
+
+def _get_scope(key, scopes_by_key):
+    if key in scopes_by_key:
+        return scopes_by_key[key]
+    if key.startswith(_NATIVE_PREFIX):
+        if key[len(_NATIVE_PREFIX):] in EXEC_PRESERVED_NATIVE_OPTIONS:
+            return "universal"
+        return "target"
+    return None
 
 def _make_transition_impl(*, operations, records):
     return lambda settings, attr: _transition_base_impl(

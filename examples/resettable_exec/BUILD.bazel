@@ -1,26 +1,30 @@
-load("@bazel_features//:features.bzl", "bazel_features")
 load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
 load("@with_cfg.bzl", "original_settings")
 load(
     ":defs.bzl",
+    "NEEDS_SCOPES",
     "mixed_reset_tools_uses_tools",
     "native_reset_tools_uses_tools",
     "native_uses_tools",
     "same_exec_configuration",
     "starlark_reset_tools_uses_tools",
+    "target_flag_uses_tools",
     "tool",
+    "toolchains_reset_tools_uses_tools",
+    "unused_toolchain",
 )
-
-# The exec transition replaces the native options modified by a resettable rule
-# and, as of Bazel 9, also resets the build setting recording their original
-# values. Bazel 7 and 8 ignore the scope of build settings and keep the record
-# in the exec configuration. bazel_features has no entry for scopes, so this
-# keys off one that was added in the 9.0 prereleases.
-NEEDS_SCOPES = [] if bazel_features.rules.no_struct_field_denylist else ["@platforms//:incompatible"]
 
 string_flag(
     name = "flag",
     build_setting_default = "original",
+    visibility = ["//resettable_exec/project:__pkg__"],
+)
+
+string_flag(
+    name = "target_flag",
+    build_setting_default = "original",
+    scope = "target",
+    visibility = ["//resettable_exec/project:__pkg__"],
 )
 
 original_settings(name = "native_original_settings")
@@ -31,7 +35,20 @@ original_settings(name = "starlark_reset_tools_original_settings")
 
 original_settings(name = "mixed_reset_tools_original_settings")
 
-tool(name = "tool")
+original_settings(name = "toolchains_reset_tools_original_settings")
+
+original_settings(name = "target_flag_original_settings")
+
+tool(
+    name = "tool",
+    visibility = ["//resettable_exec/project:__pkg__"],
+)
+
+# Outside the project of //resettable_exec/project.
+tool(
+    name = "outside",
+    visibility = ["//resettable_exec/project:__pkg__"],
+)
 
 native_uses_tools(
     name = "native",
@@ -78,6 +95,44 @@ same_exec_configuration(
     expected = ":tool",
     target_compatible_with = NEEDS_SCOPES,
     targets = [":mixed_reset_tools"],
+)
+
+toolchain_type(name = "unused_toolchain_type")
+
+unused_toolchain(name = "unused_toolchain_impl")
+
+toolchain(
+    name = "unused_toolchain",
+    toolchain = ":unused_toolchain_impl",
+    toolchain_type = ":unused_toolchain_type",
+    visibility = ["//resettable_exec/project:__pkg__"],
+)
+
+toolchains_reset_tools_uses_tools(
+    name = "toolchains_reset_tools",
+    tools = [":tool"],
+)
+
+target_flag_uses_tools(
+    name = "target_scoped",
+    tools = [":tool"],
+)
+
+# The exec transition keeps --extra_toolchains, so resetting it restores its
+# original value.
+same_exec_configuration(
+    name = "toolchains_check",
+    expected = ":tool",
+    targets = [":toolchains_reset_tools"],
+)
+
+# A user-defined build setting with scope = "target" doesn't apply to the tool,
+# so neither does the record of its original value.
+same_exec_configuration(
+    name = "target_flag_check",
+    expected = ":tool",
+    target_compatible_with = NEEDS_SCOPES,
+    targets = [":target_scoped"],
 )
 
 # A resettable rule used as a tool below another instance of itself.

@@ -1,4 +1,12 @@
+load("@bazel_features//:features.bzl", "bazel_features")
 load("@with_cfg.bzl", "with_cfg")
+
+# Only Bazel 9 and later reset build settings according to their scope. Before,
+# the records of the original values of native options remain in the exec
+# configuration and project-scoped settings apply everywhere. bazel_features
+# has no entry for scopes, so this keys off one that was added in the 9.0
+# prereleases.
+NEEDS_SCOPES = [] if bazel_features.rules.no_struct_field_denylist else ["@platforms//:incompatible"]
 
 def _tool_impl(ctx):
     out = ctx.actions.declare_file(ctx.label.name + ".txt")
@@ -41,6 +49,25 @@ _mixed_reset_tools.resettable(Label(":mixed_reset_tools_original_settings"))
 _mixed_reset_tools.reset_on_attrs("tools")
 mixed_reset_tools_uses_tools, _mixed_reset_tools_uses_tools_reset = _mixed_reset_tools.build()
 
+_toolchains_reset_tools = with_cfg(uses_tools)
+_toolchains_reset_tools.set("extra_toolchains", [str(Label(":unused_toolchain"))])
+_toolchains_reset_tools.resettable(Label(":toolchains_reset_tools_original_settings"))
+_toolchains_reset_tools.reset_on_attrs("tools")
+toolchains_reset_tools_uses_tools, _toolchains_reset_tools_uses_tools_reset = _toolchains_reset_tools.build()
+
+def _unused_toolchain_impl(_ctx):
+    return [platform_common.ToolchainInfo()]
+
+unused_toolchain = rule(implementation = _unused_toolchain_impl)
+
+_target_flag = with_cfg(uses_tools)
+_target_flag.set(Label(":target_flag"), "transitioned")
+_target_flag.resettable(
+    Label(":target_flag_original_settings"),
+    scopes = {Label(":target_flag"): "target"},
+)
+target_flag_uses_tools, _target_flag_uses_tools_reset = _target_flag.build()
+
 def _same_exec_configuration_impl(ctx):
     expected_roots = {f.short_path: f.root.path for f in ctx.files.expected}
     for target in ctx.attr.targets:
@@ -66,5 +93,38 @@ same_exec_configuration = rule(
     attrs = {
         "expected": attr.label(cfg = "exec"),
         "targets": attr.label_list(),
+    },
+)
+
+def _roots(target):
+    return {f.short_path: f.root.path for f in target[DefaultInfo].files.to_list()}
+
+def _same_configuration_impl(ctx):
+    a_roots = _roots(ctx.attr.a)
+    b_roots = _roots(ctx.attr.b)
+    for targets, expect_same in [(ctx.attr.same, True), (ctx.attr.different, False)]:
+        for target in targets:
+            for f in target[DefaultInfo].files.to_list():
+                if f.short_path not in a_roots or f.short_path not in b_roots:
+                    fail("{} isn't provided by both {} and {}".format(f.short_path, ctx.attr.a.label, ctx.attr.b.label))
+                if (a_roots[f.short_path] == b_roots[f.short_path]) != expect_same:
+                    fail("{} is built in {} below {} and in {} below {}, expected {} configurations".format(
+                        f.short_path,
+                        a_roots[f.short_path],
+                        ctx.attr.a.label,
+                        b_roots[f.short_path],
+                        ctx.attr.b.label,
+                        "the same" if expect_same else "different",
+                    ))
+    return []
+
+same_configuration = rule(
+    implementation = _same_configuration_impl,
+    doc = "Fails unless the files of `same` are built in the same configuration below `a` and `b` and those of `different` aren't.",
+    attrs = {
+        "a": attr.label(),
+        "b": attr.label(),
+        "different": attr.label_list(),
+        "same": attr.label_list(),
     },
 )

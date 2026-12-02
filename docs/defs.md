@@ -9,7 +9,7 @@
 <pre>
 load("@with_cfg.bzl", "original_settings")
 
-original_settings(*, <a href="#original_settings-name">name</a>, <a href="#original_settings-scope">scope</a>)
+original_settings(*, <a href="#original_settings-name">name</a>)
 </pre>
 
 Stores the original settings modified by a "resettable" rule constructed with `with_cfg`.
@@ -41,11 +41,12 @@ original_settings(
 )
 ```
 
-The original values are kept in two build settings: `<name>` for user-defined build settings
-and `<name>_native` for native Bazel options. With Bazel 9 and later, each of them is reset at
-the same boundaries as the settings it records, so that it doesn't configure targets below them
-a second time and doesn't reset settings to values that no longer apply. The one for native
-options has `scope = "target"` since the exec transition replaces almost all of them.
+The original values are recorded in one build setting per `scope` of the modified settings:
+`<name>` for user-defined build settings without a `scope`, and `<name>_universal`,
+`<name>_target` and `<name>_project` with the respective `scope`. With Bazel 9 and later, each
+of them is reset at the same boundaries as the settings it records, so that it doesn't
+configure targets below them a second time and doesn't reset settings to values that no longer
+apply. See `resettable()` on [`with_cfg`](#with_cfg) for how settings are assigned a scope.
 
 
 **PARAMETERS**
@@ -54,7 +55,6 @@ options has `scope = "target"` since the exec transition replaces almost all of 
 | Name  | Description | Default Value |
 | :------------- | :------------- | :------------- |
 | <a id="original_settings-name"></a>name |  The name of the target.   |  none |
-| <a id="original_settings-scope"></a>scope |  The `scope` of the build setting that records the original values of user-defined build settings, as on bazel_skylib's build settings. Set this if all user-defined build settings modified by the resettable rule have the same explicit `scope`, for example `"project"` if they are project-scoped under the same `PROJECT.scl` file as this target. Leave it unset if they don't specify a `scope`. Only has an effect with Bazel 9 and later.   |  `None` |
 
 
 <a id="with_cfg"></a>
@@ -110,13 +110,24 @@ A builder with the following methods:
   useful for repeatable settings such as `copt`.
 * `prepend(setting, value)`: Like `extend`, but inserts the entries of `value` before the
   current value unless they already form its prefix. An empty list preserves the current value.
-* `resettable(original_settings_label)`: If called on the builder, the resulting rule will
-  store the original values of the settings it modifies in the
+* `resettable(original_settings_label, *, scopes = {})`: If called on the builder, the
+  resulting rule will store the original values of the settings it modifies in the
   [`original_settings`](#original_settings) target referenced by the `Label`
   `original_settings_label`. This allows users to reset the settings to their original values
   for certain dependencies by wrapping them in the reset rule returned by the `build()` method
   (see below). The [`original_settings`](#original_settings) target should be declared in the
   package containing the `.bzl` file with the `with_cfg` call.
+
+  The original values are recorded per `scope` of the settings, so that Bazel 9 and later
+  reset each record at the same boundaries as the settings in it. `scopes` maps settings
+  modified by the rule to their `scope` (`"universal"`, `"target"` or `"project"`) and has
+  to contain every user-defined build setting that declares a `scope`. Others are assumed to
+  have none. A `"project"`-scoped setting has to belong to the same project as the
+  [`original_settings`](#original_settings) target. Native options don't need to be listed:
+  the ones that the exec transition keeps (such as `extra_toolchains`) are treated as
+  `"universal"`, all others (such as `platforms` or `copt`) as `"target"`. List one only to
+  override this, for example if a different Bazel version's exec transition treats it
+  differently.
 
   Using `resettable` requires the Bazel flag `--experimental_output_directory_naming_scheme`
   to be set to `diff_against_dynamic_baseline`, which is the default as of Bazel 7.

@@ -1,8 +1,8 @@
-load(":original_settings_rule.bzl", "SCOPES", "native_original_settings_name", _original_settings = "original_settings")
+load(":original_settings_rule.bzl", "SCOPES", "original_settings_name", _original_settings = "original_settings")
 
 visibility("//with_cfg")
 
-def original_settings(*, name, scope = None):
+def original_settings(*, name):
     """Stores the original settings modified by a "resettable" rule constructed with `with_cfg`.
 
     Targets of this rule are only created for [`with_cfg`](#with_cfg)'s `resettable()` method. A
@@ -32,32 +32,21 @@ def original_settings(*, name, scope = None):
     )
     ```
 
-    The original values are kept in two build settings: `<name>` for user-defined build settings
-    and `<name>_native` for native Bazel options. With Bazel 9 and later, each of them is reset at
-    the same boundaries as the settings it records, so that it doesn't configure targets below them
-    a second time and doesn't reset settings to values that no longer apply. The one for native
-    options has `scope = "target"` since the exec transition replaces almost all of them.
+    The original values are recorded in one build setting per `scope` of the modified settings:
+    `<name>` for user-defined build settings without a `scope`, and `<name>_universal`,
+    `<name>_target` and `<name>_project` with the respective `scope`. With Bazel 9 and later, each
+    of them is reset at the same boundaries as the settings it records, so that it doesn't
+    configure targets below them a second time and doesn't reset settings to values that no longer
+    apply. See `resettable()` on [`with_cfg`](#with_cfg) for how settings are assigned a scope.
 
     Args:
       name: The name of the target.
-      scope: The `scope` of the build setting that records the original values of user-defined
-        build settings, as on bazel_skylib's build settings. Set this if all user-defined build
-        settings modified by the resettable rule have the same explicit `scope`, for example
-        `"project"` if they are project-scoped under the same `PROJECT.scl` file as this target.
-        Leave it unset if they don't specify a `scope`. Only has an effect with Bazel 9 and later.
     """
-    if scope != None and scope not in SCOPES:
-        fail("scope must be one of {}, got: {}".format(SCOPES, repr(scope)))
-    starlark_kwargs = {"scope": scope} if scope != None else {}
-    _original_settings(
-        name = name,
-        build_setting_default = "",
-        visibility = ["//visibility:private"],
-        **starlark_kwargs
-    )
-    _original_settings(
-        name = native_original_settings_name(name),
-        build_setting_default = "",
-        scope = "target",
-        visibility = ["//visibility:private"],
-    )
+    for scope in [None] + SCOPES:
+        scope_kwargs = {"scope": scope} if scope != None else {}
+        _original_settings(
+            name = original_settings_name(name, scope),
+            build_setting_default = "",
+            visibility = ["//visibility:private"],
+            **scope_kwargs
+        )
