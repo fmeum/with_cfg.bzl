@@ -50,12 +50,12 @@ _GET_ATTR_TYPE_TEST_CASES = [
 ]
 
 _VALIDATE_ATTR_NAME_TEST_CASES = [
-    # Setting, Name is a valid identifier
-    (Label("//:foo"), True),
-    (Label("//:foobar"), True),
-    (Label("//:foo-bar"), False),
-    (Label("//:!foo^&bar"), False),
-    (Label("//:-{abc}"), False),
+    # Setting, Name is a valid identifier, Sanitized name
+    (Label("//:foo"), True, "foo"),
+    (Label("//:foobar"), True, "foobar"),
+    (Label("//:foo-bar"), False, "foo_bar"),
+    (Label("//:!foo^&bar"), False, "_foo__bar"),
+    (Label("//:-{abc}"), False, "__abc_"),
 ]
 
 def _is_valid_identifier(identifier):
@@ -76,9 +76,12 @@ def _get_attr_name_test(env):
     some_setting_subject.not_equals(validate_and_get_attr_name(Label("@bazel_tools//pkg:some_setting")))
 
 def _validate_attr_name_test(env):
-    for value, name_is_valid in _VALIDATE_ATTR_NAME_TEST_CASES:
+    for value, name_is_valid, sanitized_name in _VALIDATE_ATTR_NAME_TEST_CASES:
         env.expect.that_bool(_is_valid_identifier(value.name)).equals(name_is_valid)
-        env.expect.that_bool(_is_valid_identifier(validate_and_get_attr_name(value))).equals(True)
+        attr_name = validate_and_get_attr_name(value)
+        env.expect.that_bool(_is_valid_identifier(attr_name)).equals(True)
+        env.expect.that_bool(attr_name.startswith("s_")).equals(True)
+        env.expect.that_bool(attr_name.endswith("_" + sanitized_name)).equals(True)
 
 def setting_test_suite(name):
     test_suite(

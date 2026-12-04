@@ -4,14 +4,14 @@ load(":utils.bzl", "is_bool", "is_int", "is_label", "is_list", "is_select", "is_
 
 visibility(["//with_cfg/private/...", "//with_cfg/tests/..."])
 
-def make_valid_identifier(name):
-    """Makes a valid identifier name from a given string
+def _sanitize_identifier(name):
+    """Replaces all characters that can't appear in an identifier with underscores.
 
     Args:
-      name: the string to be converted into an identifier name
+      name: the string to sanitize
 
     Returns:
-      A valid identifier name (which by that can be used for an attribute name)
+      The sanitized string, which is a valid identifier unless it is empty or starts with a digit
     """
     identifier = ""
     for c in name.elems():
@@ -19,9 +19,7 @@ def make_valid_identifier(name):
             identifier += c
         else:
             identifier += "_"
-
-    # Ensures that the attribute name starts with a letter as it needs to be a valid identifier
-    return "s_{}".format(identifier)
+    return identifier
 
 def validate_and_get_attr_name(setting):
     if is_label(setting):
@@ -29,7 +27,9 @@ def validate_and_get_attr_name(setting):
         # buildifier: disable=no-effect
         setting.repo_name
 
-        return make_valid_identifier("{}_{}".format(hash63(str(setting)), setting.name))
+        # The hash only consists of digits, so only the name needs to be sanitized. The prefix
+        # ensures that the attribute name starts with a letter as it needs to be a valid identifier.
+        return "s_{}_{}".format(hash63(str(setting)), _sanitize_identifier(setting.name))
     elif is_string(setting):
         if setting.startswith("//command_line_option:"):
             fail("Invalid setting \"{}\", did you mean \"{}\"?".format(setting, setting[len("//command_line_option:"):]))
