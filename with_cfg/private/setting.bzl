@@ -50,6 +50,26 @@ def validate_and_get_attr_name(setting):
     else:
         fail("Expected setting to be a Label or a string, got: {} ({})".format(repr(setting), type(setting)))
 
+def find_attr_name_collision(setting, settings):
+    """Returns a setting other than `setting` among `settings` with the same attribute name, if any.
+
+    The attribute name of a user-defined build setting contains a 32-bit hash of its label, so two
+    labels with the same name can map to the same attribute name. They would then silently share a
+    value.
+
+    Args:
+      setting: the setting to check
+      settings: the settings to check against
+
+    Returns:
+      A setting in `settings` that collides with `setting`, or None
+    """
+    attr_name = validate_and_get_attr_name(setting)
+    for other in settings:
+        if other != setting and validate_and_get_attr_name(other) == attr_name:
+            return other
+    return None
+
 def get_attr_type(attr):
     if is_select(attr):
         values = [
