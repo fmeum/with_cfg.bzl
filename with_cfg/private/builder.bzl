@@ -20,6 +20,7 @@ def _make_builder(rule_info, *, values = {}, operations = {}):
     operations = dict(operations)
     mutable_has_been_built = [False]
     mutable_original_settings_label = []
+    mutable_scopes = {}
     attrs_to_reset = []
     overrides_allowed = {k: None for k in values}
 
@@ -41,15 +42,18 @@ def _make_builder(rule_info, *, values = {}, operations = {}):
             operations = operations,
             mutable_has_been_built = mutable_has_been_built,
             mutable_original_settings_label = mutable_original_settings_label,
+            mutable_scopes = mutable_scopes,
             attrs_to_reset = attrs_to_reset,
         ),
         extend = lambda setting, value: record_setting("extend", setting, value),
         prepend = lambda setting, value: record_setting("prepend", setting, value),
         set = lambda setting, value: record_setting("set", setting, value),
-        resettable = lambda label: _resettable(
+        resettable = lambda label, *, scopes = {}: _resettable(
             label,
+            scopes,
             self = self,
             mutable_original_settings_label = mutable_original_settings_label,
+            mutable_scopes = mutable_scopes,
             mutable_has_been_built = mutable_has_been_built,
         ),
         reset_on_attrs = lambda *attrs: _reset_on_attrs(
@@ -66,7 +70,7 @@ def _make_builder(rule_info, *, values = {}, operations = {}):
     )
     return self
 
-def _build(*, rule_info, values, operations, mutable_has_been_built, mutable_original_settings_label, attrs_to_reset):
+def _build(*, rule_info, values, operations, mutable_has_been_built, mutable_original_settings_label, mutable_scopes, attrs_to_reset):
     if mutable_has_been_built[0]:
         fail("build() can only be called once")
     mutable_has_been_built[0] = True
@@ -82,6 +86,7 @@ def _build(*, rule_info, values, operations, mutable_has_been_built, mutable_ori
     transition = make_transition(
         operations = operations,
         original_settings_label = original_settings_label,
+        scopes = mutable_scopes,
     )
 
     # Resetting attributes is not yet supported with the extended rule approach.
@@ -138,14 +143,17 @@ def _record_setting(operation, setting, value, *, self, values, operations, muta
     operations[setting] = operation
     return self
 
-def _resettable(label, *, self, mutable_original_settings_label, mutable_has_been_built):
+def _resettable(label, scopes, *, self, mutable_original_settings_label, mutable_scopes, mutable_has_been_built):
     if mutable_has_been_built[0]:
         fail("resettable() can only be called before build()")
     if mutable_original_settings_label:
         fail("resettable() can only be called once")
     if not is_label(label):
         fail("resettable() must be called with a Label(...) of an 'original_settings` target")
+    if type(scopes) != type({}):
+        fail("resettable() must be called with a dict for scopes, got: {}".format(scopes))
     mutable_original_settings_label.append(label)
+    mutable_scopes.update(scopes)
     return self
 
 def _reset_on_attrs(attrs, *, self, attrs_to_reset, mutable_has_been_built):

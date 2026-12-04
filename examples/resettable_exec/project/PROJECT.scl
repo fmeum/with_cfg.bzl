@@ -1,0 +1,3 @@
+# Project-scoped build settings declared under this file are reset on targets
+# outside of //resettable_exec/project, such as //resettable_exec:outside.
+project = {"active_directories": {"default": ["//resettable_exec/project"]}}
