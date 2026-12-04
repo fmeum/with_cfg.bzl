@@ -3,14 +3,17 @@ load("@with_cfg.bzl", "original_settings")
 load(
     ":defs.bzl",
     "NEEDS_SCOPES",
+    "default_flag_reset_tools_uses_tools",
     "mixed_reset_tools_uses_tools",
     "native_reset_tools_uses_tools",
     "native_uses_tools",
+    "outer_same_exec_configuration",
     "same_exec_configuration",
     "starlark_reset_tools_uses_tools",
     "target_flag_uses_tools",
     "tool",
     "toolchains_reset_tools_uses_tools",
+    "unscoped_string_flag",
     "unused_toolchain",
 )
 
@@ -27,6 +30,11 @@ string_flag(
     visibility = ["//resettable_exec/project:__pkg__"],
 )
 
+unscoped_string_flag(
+    name = "default_flag",
+    build_setting_default = "original",
+)
+
 original_settings(name = "native_original_settings")
 
 original_settings(name = "native_reset_tools_original_settings")
@@ -38,6 +46,8 @@ original_settings(name = "mixed_reset_tools_original_settings")
 original_settings(name = "toolchains_reset_tools_original_settings")
 
 original_settings(name = "target_flag_original_settings")
+
+original_settings(name = "default_flag_reset_tools_original_settings")
 
 tool(
     name = "tool",
@@ -133,6 +143,20 @@ same_exec_configuration(
     expected = ":tool",
     target_compatible_with = NEEDS_SCOPES,
     targets = [":target_scoped"],
+)
+
+default_flag_reset_tools_uses_tools(
+    name = "default_flag_reset_tools",
+    tools = [":tool"],
+)
+
+# A user-defined build setting whose rule has no scope attribute applies to the
+# tool with Bazel 9, but not with Bazel 10 and later, so the record of its
+# original value needs to behave the same.
+outer_same_exec_configuration(
+    name = "default_flag_check",
+    expected = ":tool",
+    targets = [":default_flag_reset_tools"],
 )
 
 # A resettable rule used as a tool below another instance of itself.

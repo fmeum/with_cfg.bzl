@@ -73,14 +73,17 @@ def with_cfg(
 
         The original values are recorded per `scope` of the settings, so that Bazel 9 and later
         reset each record at the same boundaries as the settings in it. `scopes` maps settings
-        modified by the rule to their `scope` (`"universal"`, `"target"` or `"project"`) and has
-        to contain every user-defined build setting that declares a `scope`. Others are assumed to
-        have none. A `"project"`-scoped setting has to belong to the same project as the
-        [`original_settings`](#original_settings) target. Native options don't need to be listed:
-        the ones that the exec transition keeps (such as `extra_toolchains`) are treated as
-        `"universal"`, all others (such as `platforms` or `copt`) as `"target"`. List one only to
-        override this, for example if a different Bazel version's exec transition treats it
-        differently.
+        modified by the rule to their `scope` and has to contain every user-defined build setting
+        that sets one (`"universal"`, `"target"`, `"project"` or `"exec:--<flag>"`). It also has
+        to map user-defined build settings that don't set a `scope` to `"default"` if their rule
+        has no `scope` attribute or no default for it. All other user-defined build settings are
+        assumed to come from a rule that, like those of bazel_skylib, has a `scope` attribute that
+        defaults to `"universal"` and to leave it unset. A `"project"`-scoped setting has to belong
+        to the same project as the [`original_settings`](#original_settings) target. Native
+        options don't need to be listed: the ones that the exec transition keeps (such as
+        `extra_toolchains`) are treated as `"universal"`, all others (such as `platforms` or
+        `copt`) as `"target"`. List one only to override this, for example if a different Bazel
+        version's exec transition treats it differently.
 
         Using `resettable` requires the Bazel flag `--experimental_output_directory_naming_scheme`
         to be set to `diff_against_dynamic_baseline`, which is the default as of Bazel 7.

@@ -5,10 +5,17 @@ visibility("private")
 # Bazel doesn't reset at exec transitions either. Other native options are replaced by the exec
 # transition and their original values are recorded with scope = "target".
 #
-# Derived from Bazel 9.3.3: the options in the `propagate` lists of
+# Derived from Bazel 9.3.3 and a Bazel 10 prerelease: the options in the `propagate` lists of
 # src/main/starlark/builtins_bzl/common/builtin_exec_platforms.bzl that no custom logic there
 # overwrites, plus the options of TestConfiguration.TestOptions, which the exec transition copies as
-# a whole. Only Bazel 9 and later honor scopes, so older versions don't need to be considered.
+# a whole. --define is propagated as well, but Starlark transitions can't set it. Only Bazel 9 and
+# later honor scopes, so older versions don't need to be considered.
+#
+# Options that only exist in one of the versions are included if that version copies them. The only
+# options whose treatment differs between the versions are --proto_compiler and
+# --proto_toolchain_for_{cc,java,javalite}, which Bazel 10 no longer copies. They are classified as
+# in Bazel 9. Pass e.g. `scopes = {"//command_line_option:proto_compiler": "target"}` to
+# `resettable()` to classify them as in Bazel 10.
 EXEC_PRESERVED_NATIVE_OPTIONS = {
     "allow_analysis_failures": None,
     "allow_local_tests": None,
@@ -107,6 +114,8 @@ EXEC_PRESERVED_NATIVE_OPTIONS = {
     "experimental_strict_java_deps": None,
     "experimental_throttle_action_cache_check": None,
     "experimental_turbine_annotation_processing": None,
+    "experimental_turbine_cpu_reservation": None,
+    "experimental_turbine_output_root_relative_path": None,
     "experimental_unsupported_and_brittle_include_scanning": None,
     "experimental_use_cpp_compile_action_args_params_file": None,
     "experimental_use_dex_splitter_for_incremental_dexing": None,
@@ -160,12 +169,17 @@ EXEC_PRESERVED_NATIVE_OPTIONS = {
     "incompatible_modify_execution_info_additive": None,
     "incompatible_multi_release_deploy_jars": None,
     "incompatible_objc_alwayslink_by_default": None,
+    "incompatible_prefer_depending_configuration_runfiles": None,
     "incompatible_python_disallow_native_rules": None,
+    "incompatible_read_aliased_transition_inputs": None,
     "incompatible_remove_ctx_android_fragment": None,
+    "incompatible_remove_ctx_apple_fragment": None,
     "incompatible_remove_ctx_bazel_py_fragment": None,
+    "incompatible_remove_ctx_objc_fragment": None,
     "incompatible_remove_ctx_py_fragment": None,
     "incompatible_remove_legacy_whole_archive": None,
     "incompatible_require_ctx_in_configure_features": None,
+    "incompatible_separate_test_spawn_mnemonics": None,
     "incompatible_strict_action_env": None,
     "incompatible_strip_executable_safely": None,
     "incompatible_use_cpp_compile_header_mnemonic": None,
@@ -211,6 +225,8 @@ EXEC_PRESERVED_NATIVE_OPTIONS = {
     "tool_java_language_version": None,
     "tool_java_runtime_version": None,
     "toolchain_resolution_debug": None,
+    "trim_configured_targets": None,
+    "trim_configured_targets_exempt_rules": None,
     "trim_test_configuration": None,
     "tvos_sdk_version": None,
     "use_ijars": None,

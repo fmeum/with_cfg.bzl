@@ -55,6 +55,25 @@ _toolchains_reset_tools.resettable(Label(":toolchains_reset_tools_original_setti
 _toolchains_reset_tools.reset_on_attrs("tools")
 toolchains_reset_tools_uses_tools, _toolchains_reset_tools_uses_tools_reset = _toolchains_reset_tools.build()
 
+def _unscoped_string_flag_impl(_ctx):
+    return []
+
+# Unlike bazel_skylib's flags, this has no scope attribute, so it is excluded
+# from the exec configuration with Bazel 10 and later.
+unscoped_string_flag = rule(
+    implementation = _unscoped_string_flag_impl,
+    build_setting = config.string(flag = True),
+)
+
+_default_flag_reset_tools = with_cfg(uses_tools)
+_default_flag_reset_tools.set(Label(":default_flag"), "transitioned")
+_default_flag_reset_tools.resettable(
+    Label(":default_flag_reset_tools_original_settings"),
+    scopes = {Label(":default_flag"): "default"},
+)
+_default_flag_reset_tools.reset_on_attrs("tools")
+default_flag_reset_tools_uses_tools, _default_flag_reset_tools_uses_tools_reset = _default_flag_reset_tools.build()
+
 def _unused_toolchain_impl(_ctx):
     return [platform_common.ToolchainInfo()]
 
@@ -128,3 +147,10 @@ same_configuration = rule(
         "same": attr.label_list(),
     },
 )
+
+# Gives :default_flag a value other than its default, so that the value it is
+# reset to below an exec transition differs from the one the exec transition
+# gives it with Bazel 10 and later.
+_outer = with_cfg(same_exec_configuration)
+_outer.set(Label(":default_flag"), "outer")
+outer_same_exec_configuration, _outer_same_exec_configuration_internal = _outer.build()

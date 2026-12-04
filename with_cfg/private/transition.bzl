@@ -30,10 +30,14 @@ def _get_records(settings_keys, original_settings_label, scopes):
         key = _get_settings_key(setting)
         if key not in settings_keys:
             fail("resettable() got a scope for {}, which this rule doesn't modify".format(setting))
+        if is_string(scope) and scope.startswith("exec:"):
+            # Bazel 10 and later: the setting takes the value of another flag in the exec
+            # configuration, so it is reset at exec transitions just like with "target".
+            scope = "target"
         if scope not in SCOPES:
-            fail("resettable() got scope {} for {}, expected one of {}".format(repr(scope), setting, SCOPES))
-        if scope == "project" and key.startswith(_NATIVE_PREFIX):
-            fail("resettable() got scope \"project\" for {}, but native options can't be project-scoped".format(setting))
+            fail("resettable() got scope {} for {}, expected one of {} or \"exec:--<flag>\"".format(repr(scope), setting, SCOPES))
+        if scope in ("project", "default") and key.startswith(_NATIVE_PREFIX):
+            fail("resettable() got scope {} for {}, but native options can only be \"universal\" or \"target\"".format(repr(scope), setting))
         scopes_by_key[key] = scope
 
     # Settings are recorded separately per scope since Bazel resets them at different boundaries.

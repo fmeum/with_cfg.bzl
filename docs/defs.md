@@ -41,12 +41,18 @@ original_settings(
 )
 ```
 
-The original values are recorded in one build setting per `scope` of the modified settings:
-`<name>` for user-defined build settings without a `scope`, and `<name>_universal`,
-`<name>_target` and `<name>_project` with the respective `scope`. With Bazel 9 and later, each
-of them is reset at the same boundaries as the settings it records, so that it doesn't
-configure targets below them a second time and doesn't reset settings to values that no longer
-apply. See `resettable()` on [`with_cfg`](#with_cfg) for how settings are assigned a scope.
+The original values are recorded in one build setting per `scope` of the modified settings.
+Bazel 9 and later reset each of them at the same boundaries as the settings it records, so that
+it doesn't configure targets below them a second time and doesn't reset settings to values that
+no longer apply:
+* `<name>_universal`, `<name>_target` and `<name>_project`: settings with the respective
+  `scope`.
+* `<name>`: user-defined build settings that don't set `scope` and whose rule, like those of
+  bazel_skylib, has a `scope` attribute that defaults to `"universal"`.
+* `<name>_default`: user-defined build settings that don't set `scope` and whose rule has no
+  `scope` attribute or no default for it.
+
+See `resettable()` on [`with_cfg`](#with_cfg) for how settings are assigned a scope.
 
 
 **PARAMETERS**
@@ -120,14 +126,17 @@ A builder with the following methods:
 
   The original values are recorded per `scope` of the settings, so that Bazel 9 and later
   reset each record at the same boundaries as the settings in it. `scopes` maps settings
-  modified by the rule to their `scope` (`"universal"`, `"target"` or `"project"`) and has
-  to contain every user-defined build setting that declares a `scope`. Others are assumed to
-  have none. A `"project"`-scoped setting has to belong to the same project as the
-  [`original_settings`](#original_settings) target. Native options don't need to be listed:
-  the ones that the exec transition keeps (such as `extra_toolchains`) are treated as
-  `"universal"`, all others (such as `platforms` or `copt`) as `"target"`. List one only to
-  override this, for example if a different Bazel version's exec transition treats it
-  differently.
+  modified by the rule to their `scope` and has to contain every user-defined build setting
+  that sets one (`"universal"`, `"target"`, `"project"` or `"exec:--<flag>"`). It also has
+  to map user-defined build settings that don't set a `scope` to `"default"` if their rule
+  has no `scope` attribute or no default for it. All other user-defined build settings are
+  assumed to come from a rule that, like those of bazel_skylib, has a `scope` attribute that
+  defaults to `"universal"` and to leave it unset. A `"project"`-scoped setting has to belong
+  to the same project as the [`original_settings`](#original_settings) target. Native
+  options don't need to be listed: the ones that the exec transition keeps (such as
+  `extra_toolchains`) are treated as `"universal"`, all others (such as `platforms` or
+  `copt`) as `"target"`. List one only to override this, for example if a different Bazel
+  version's exec transition treats it differently.
 
   Using `resettable` requires the Bazel flag `--experimental_output_directory_naming_scheme`
   to be set to `diff_against_dynamic_baseline`, which is the default as of Bazel 7.
