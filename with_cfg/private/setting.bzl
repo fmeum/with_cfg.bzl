@@ -1,17 +1,16 @@
-load("@hash63.bzl", "hash63")
 load(":select.bzl", "decompose_select_elements")
 load(":utils.bzl", "is_bool", "is_int", "is_label", "is_list", "is_select", "is_string")
 
 visibility(["//with_cfg/private/...", "//with_cfg/tests/..."])
 
-def _sanitize_identifier(name):
-    """Replaces all characters that can't appear in an identifier with underscores.
+def make_valid_identifier(name):
+    """Makes a valid identifier name from a given string
 
     Args:
-      name: the string to sanitize
+      name: the string to be converted into an identifier name
 
     Returns:
-      The sanitized string, which is a valid identifier unless it is empty or starts with a digit
+      A valid identifier name (which by that can be used for an attribute name)
     """
     identifier = ""
     for c in name.elems():
@@ -19,7 +18,9 @@ def _sanitize_identifier(name):
             identifier += c
         else:
             identifier += "_"
-    return identifier
+
+    # Ensures that the attribute name starts with a letter as it needs to be a valid identifier
+    return "s_{}".format(identifier)
 
 def validate_and_get_attr_name(setting):
     if is_label(setting):
@@ -27,9 +28,7 @@ def validate_and_get_attr_name(setting):
         # buildifier: disable=no-effect
         setting.repo_name
 
-        # The hash only consists of digits, so only the name needs to be sanitized. The prefix
-        # ensures that the attribute name starts with a letter as it needs to be a valid identifier.
-        return "s_{}_{}".format(hash63(str(setting)), _sanitize_identifier(setting.name))
+        return make_valid_identifier("{}_{}".format(hash(str(setting)), setting.name))
     elif is_string(setting):
         if setting.startswith("//command_line_option:"):
             fail("Invalid setting \"{}\", did you mean \"{}\"?".format(setting, setting[len("//command_line_option:"):]))
@@ -50,6 +49,26 @@ def validate_and_get_attr_name(setting):
         return "with_cfg_" + setting
     else:
         fail("Expected setting to be a Label or a string, got: {} ({})".format(repr(setting), type(setting)))
+
+def find_attr_name_collision(setting, settings):
+    """Returns a setting other than `setting` among `settings` with the same attribute name, if any.
+
+    The attribute name of a user-defined build setting contains a 32-bit hash of its label, so two
+    labels with the same name can map to the same attribute name. They would then silently share a
+    value.
+
+    Args:
+      setting: the setting to check
+      settings: the settings to check against
+
+    Returns:
+      A setting in `settings` that collides with `setting`, or None
+    """
+    attr_name = validate_and_get_attr_name(setting)
+    for other in settings:
+        if other != setting and validate_and_get_attr_name(other) == attr_name:
+            return other
+    return None
 
 def get_attr_type(attr):
     if is_select(attr):

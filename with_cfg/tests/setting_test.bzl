@@ -1,5 +1,5 @@
 load("@rules_testing//lib:test_suite.bzl", "test_suite")
-load("//with_cfg/private:setting.bzl", "get_attr_type", "validate_and_get_attr_name")
+load("//with_cfg/private:setting.bzl", "find_attr_name_collision", "get_attr_type", "validate_and_get_attr_name")
 
 _GET_ATTR_TYPE_TEST_CASES = [
     (None, "string_list"),
@@ -50,12 +50,12 @@ _GET_ATTR_TYPE_TEST_CASES = [
 ]
 
 _VALIDATE_ATTR_NAME_TEST_CASES = [
-    # Setting, Name is a valid identifier, Sanitized name
-    (Label("//:foo"), True, "foo"),
-    (Label("//:foobar"), True, "foobar"),
-    (Label("//:foo-bar"), False, "foo_bar"),
-    (Label("//:!foo^&bar"), False, "_foo__bar"),
-    (Label("//:-{abc}"), False, "__abc_"),
+    # Setting, Name is a valid identifier, Hash is a valid identifier
+    (Label("//:foo"), True, False),
+    (Label("//:foobar"), True, True),
+    (Label("//:foo-bar"), False, False),
+    (Label("//:!foo^&bar"), False, True),
+    (Label("//:-{abc}"), False, False),
 ]
 
 def _is_valid_identifier(identifier):
@@ -76,17 +76,29 @@ def _get_attr_name_test(env):
     some_setting_subject.not_equals(validate_and_get_attr_name(Label("@bazel_tools//pkg:some_setting")))
 
 def _validate_attr_name_test(env):
-    for value, name_is_valid, sanitized_name in _VALIDATE_ATTR_NAME_TEST_CASES:
+    for value, name_is_valid, hash_is_valid in _VALIDATE_ATTR_NAME_TEST_CASES:
         env.expect.that_bool(_is_valid_identifier(value.name)).equals(name_is_valid)
-        attr_name = validate_and_get_attr_name(value)
-        env.expect.that_bool(_is_valid_identifier(attr_name)).equals(True)
-        env.expect.that_bool(attr_name.startswith("s_")).equals(True)
-        env.expect.that_bool(attr_name.endswith("_" + sanitized_name)).equals(True)
+        env.expect.that_bool(_is_valid_identifier(str(hash(str(value))))).equals(hash_is_valid)
+        env.expect.that_bool(_is_valid_identifier(validate_and_get_attr_name(value))).equals(True)
+
+def _find_attr_name_collision_test(env):
+    # Starlark's hash() of a string is Java's String.hashCode(), for which "Aa" and "BB" collide.
+    aa = Label("//Aa:flag")
+    bb = Label("//BB:flag")
+    env.expect.that_int(hash(str(aa))).equals(hash(str(bb)))
+    env.expect.that_str(validate_and_get_attr_name(aa)).equals(validate_and_get_attr_name(bb))
+
+    env.expect.that_str(str(find_attr_name_collision(bb, [Label("//other:flag"), "platforms", aa]))).equals(str(aa))
+    env.expect.that_str(str(find_attr_name_collision(bb, [Label("//other:flag"), "platforms"]))).equals("None")
+
+    # A setting doesn't collide with itself, which is checked separately.
+    env.expect.that_str(str(find_attr_name_collision(aa, [aa]))).equals("None")
 
 def setting_test_suite(name):
     test_suite(
         name = name,
         basic_tests = [
+            _find_attr_name_collision_test,
             _get_attr_name_test,
             _get_attr_type_test,
             _validate_attr_name_test,
