@@ -1,0 +1,12 @@
+load("@with_cfg.bzl", "original_settings")
+load(":defs.bzl", "compilation_mode_check", "dbg_compilation_mode")
+
+original_settings(name = "dbg_compilation_mode_original_settings")
+
+dbg_compilation_mode(name = "dbg")
+
+compilation_mode_check(
+    name = "dbg_check",
+    expected = "dbg",
+    target = ":dbg",
+)
