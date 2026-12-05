@@ -1,30 +1,90 @@
-load(":utils.bzl", "is_dict", "is_select")
+load(":utils.bzl", "is_select")
 
 visibility(["//with_cfg/private/...", "//with_cfg/tests/..."])
+
+def _map_selected(func, branches):
+    return {_condition(key): func(value) for key, value in branches.items()}
 
 def map_attr(func, attribute):
     if not is_select(attribute):
         return func(attribute)
+    return map_parsed_select(func, attribute)
 
-    return compose_select_value([
-        _apply_func(func, item)
-        for item in decompose_select_elements(attribute)
-    ])
+def _condition(key):
+    # type: (Scalar) -> str | Label
+    if type(key) == "string" or type(key) == "Label":
+        return key
+    fail("Expected a select condition, got {}".format(key))
 
-def _apply_func(func, item):
-    in_select, element = item
-    if in_select:
-        return (True, {
-            k: func(v)
-            for k, v in element.items()
-        })
-    else:
-        return (False, func(element))
+def _map_select_pieces(func, value):
+    return [
+        (True, _map_selected(func, item[1])) if item[0] == True else (False, func(item[1]))
+        for item in decompose_select_elements(value)
+    ]
+
+def map_parsed_select(func, value):
+    return _compose_mapped(_map_select_pieces(func, value), _select_values, _join_dynamic)
+
+def map_string_list_select(func, value):
+    """Maps each decoded piece to a string list and concatenates the results."""
+    return _compose_mapped(_map_select_pieces(func, value), _select_string_lists, _join_string_lists)
+
+def map_dict_attr(func, attribute):
+    """Maps a plain or configurable dictionary without losing its selector kind."""
+    if not is_select(attribute):
+        return func(attribute)
+    return _compose_mapped(_map_select_pieces(func, attribute), _select_dicts, _join_dicts)
+
+def _select_values(branches):
+    return select(branches)
+
+def _select_string_lists(branches):
+    return select(branches)
+
+def _select_dicts(branches):
+    return select(branches)
+
+def _join_dynamic(result, part, prepend, use_union):
+    # Only the first mapped branch determines Bazel's native selector kind.
+    # An arbitrary callback result has no statically known operator. Keep this
+    # boundary explicit; known list and dictionary consumers use checked joins.
+    if use_union:
+        return part | result if prepend else result | part  # ty: ignore[unsupported-operator, unsound-return, non-static-type]
+    return part + result if prepend else result + part  # ty: ignore[unsupported-operator, unsound-return, non-static-type]
+
+def _join_string_lists(result, part, prepend, _use_union):
+    return part + result if prepend else result + part
+
+def _join_dicts(result, part, prepend, _use_union):
+    return part | result if prepend else result | part
+
+def _compose_mapped(items, make_selected, join):
+    # Mapping has finished before composition: each callback ran exactly once.
+    # The first selected branch fixes the operator Bazel uses for the whole value.
+    anchor = None
+    for index, item in enumerate(items):
+        if item[0] == True:
+            anchor = (index, item[1])
+            break
+    if anchor == None:
+        fail("Expected a select")
+    index, branches = anchor
+    result = make_selected(branches)
+    use_union = type(branches.values()[0]) == "dict"
+
+    for piece in reversed(items[:index]):
+        if piece[0] == False:
+            result = join(result, piece[1], True, use_union)
+    for piece in items[index + 1:]:
+        part = make_selected(piece[1]) if piece[0] == True else piece[1]
+        result = join(result, part, False, use_union)
+    return result
 
 def decompose_select_elements(value):
+    # type: (object) -> list[_SelectPiece]
     r = repr(value)
     pos = 0
-    items = []
+    items = []  # type: list[_SelectPiece]
     in_select = False
     for _ in range(len(r)):
         c = r[pos]
@@ -54,10 +114,10 @@ def decompose_select_elements(value):
                 pos += 2
                 value, pos = _consume_compound_value(r, pos)
                 element[key] = value
+            items.append((True, element) if in_select else (False, element))
         else:
             element, pos = _consume_compound_value(r, pos)
-
-        items.append((in_select, element))
+            items.append((False, element))
 
         if in_select:
             # Skip over `)`.
@@ -72,38 +132,8 @@ def decompose_select_elements(value):
 
     fail("Failed to parse '{}'".format(r))
 
-def compose_select_value(items):
-    # Start at a select so nullable prefixes never require None + None.
-    first_select = 0
-    for i, (in_select, _) in enumerate(items):
-        if in_select:
-            first_select = i
-            break
-
-    # Bazel chooses a selector's operator from its first branch, even when later
-    # branches have another type. Use the anchor's mapped representative value.
-    anchor_selected, anchor_element = items[first_select]
-    if anchor_selected:
-        result = select(anchor_element)
-        representative = anchor_element.values()[0]
-    else:
-        result = anchor_element
-        representative = anchor_element
-    combine_as_dict = is_dict(representative)
-    for _, part in reversed(items[:first_select]):
-        if combine_as_dict:
-            result = part | result
-        else:
-            result = part + result
-    for suffix_selected, suffix_element in items[first_select + 1:]:
-        part = select(suffix_element) if suffix_selected else suffix_element
-        if combine_as_dict:
-            result |= part
-        else:
-            result += part
-    return result
-
 def _consume_compound_value(r, pos):
+    # type: (str, int) -> tuple[CompoundValue, int]
     c = r[pos]
     if c == "{":
         # Skip over `{`.
@@ -128,6 +158,7 @@ def _consume_compound_value(r, pos):
         return _consume_list_or_single_value(r, pos)
 
 def _consume_list_or_single_value(r, pos):
+    # type: (str, int) -> tuple[ListOrScalar, int]
     c = r[pos]
     if c == "[":
         return consume_list(r, pos)
@@ -135,6 +166,7 @@ def _consume_list_or_single_value(r, pos):
         return consume_single_value(r, pos)
 
 def consume_list(r, pos):
+    # type: (str, int) -> tuple[list[Scalar], int]
     """Consume the rest of a list of single values if positioned at the opening bracket.
 
     Args:
@@ -159,6 +191,7 @@ def consume_list(r, pos):
     fail("Should not have been reached while parsing list literal in: " + r)
 
 def consume_single_value(r, pos):
+    # type: (str, int) -> tuple[Scalar, int]
     c = r[pos]
     if c == "\"":
         return _consume_string(r, pos)
@@ -195,6 +228,7 @@ def consume_single_value(r, pos):
         fail("Unexpected token at {} in '{}'".format(pos, r))
 
 def _consume_string(r, pos):
+    # type: (str, int) -> tuple[str, int]
     """Consume the rest of a string literal if positioned at the opening quote."""
     chunks = []
     pos += 1
