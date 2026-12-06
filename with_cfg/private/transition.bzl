@@ -1,20 +1,25 @@
-load(":setting.bzl", "validate_and_get_attr_name")
+load(":setting.bzl", "is_write_only", "validate_and_get_attr_name")
 load(":utils.bzl", "is_label", "is_list", "is_string")
 
 visibility("private")
 
 def make_transition(*, operations, original_settings_label):
-    keys = [_get_settings_key(setting) for setting in operations]
+    outputs = [_get_settings_key(setting) for setting in operations]
+
+    # Bazel fails to apply a transition that declares an unreadable setting as an input, even if the
+    # transition never reads it. Setting a value doesn't require the current one.
+    inputs = [_get_settings_key(setting) for setting in operations if not is_write_only(setting)]
     if original_settings_label:
-        keys.append(str(original_settings_label))
+        inputs.append(str(original_settings_label))
+        outputs.append(str(original_settings_label))
     implementation = _make_transition_impl(
         operations = operations,
         original_settings_label = original_settings_label,
     )
     return transition(
         implementation = implementation,
-        inputs = keys,
-        outputs = keys,
+        inputs = inputs,
+        outputs = outputs,
     )
 
 def _make_transition_impl(*, operations, original_settings_label):
@@ -44,8 +49,13 @@ def _transition_base_impl(settings, attr, *, operations, original_settings_label
     for setting, operation in operations.items():
         attr_name = validate_and_get_attr_name(setting)
         key = _get_settings_key(setting)
-        current_value = settings[key]
         attr_value = getattr(attr, attr_name)
+        if is_write_only(setting):
+            # The builder only allows set() for these settings.
+            new_settings[key] = attr_value
+            continue
+
+        current_value = settings[key]
 
         # Avoid false positives when setting to None or more complex values by not using
         # 'not is_label(attr_value)'.

@@ -22,6 +22,19 @@ def make_valid_identifier(name):
     # Ensures that the attribute name starts with a letter as it needs to be a valid identifier
     return "s_{}".format(identifier)
 
+# Native options with values that Starlark transitions can't read in at least one supported Bazel
+# version. Transitions can still write them, so they can be set, but not extended, prepended to or
+# reset.
+_WRITE_ONLY_SETTINGS = [
+    # keep sorted
+    "runs_per_test",
+    "test_sharding_strategy",
+    "test_timeout",
+]
+
+def is_write_only(setting):
+    return is_string(setting) and setting in _WRITE_ONLY_SETTINGS
+
 def validate_and_get_attr_name(setting):
     if is_label(setting):
         # Trigger an early error if the label refers to an invalid repo name.
