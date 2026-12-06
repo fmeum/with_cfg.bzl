@@ -22,6 +22,11 @@ function check_runfile() {
   fi
 }
 
+if [[ ${WITH_CFG_TEST_FRONTEND:-} != "$EXPECT_TEST_FRONTEND" ]]; then
+  echo "Expected WITH_CFG_TEST_FRONTEND=$EXPECT_TEST_FRONTEND, got ${WITH_CFG_TEST_FRONTEND:-}" >&2
+  exit 1
+fi
+
 if [ "$#" -ne "$NUM_RUNFILES" ]; then
   echo "Unexpected number of arguments: $#, want $NUM_RUNFILES"
   exit 1

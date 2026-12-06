@@ -15,7 +15,8 @@ def with_cfg(
         *,
         executable = None,
         implicit_targets = None,
-        extra_providers = []):
+        extra_providers = [],
+        test_frontend = None):
     """Creates a new rule out of an existing one with modified Bazel flags or build settings.
 
     Example:
@@ -48,6 +49,11 @@ def with_cfg(
         </ul>
         Not required for rules shipped with Bazel (`cc_*`, `java_*`).
       extra_providers: Additional providers to forward from the base rule or macro.
+      test_frontend: Optional test rule inheriting the public `frontend_test` rule.
+        This selects the wrapper implementation even for extendable rules. An
+        incoming transition on the supplied frontend configures the actual test
+        action as well as its dependencies. It must preserve the inherited
+        attributes and provider contract. Only supported for tests.
 
     Returns:
       A builder with the following methods:
@@ -111,6 +117,8 @@ def with_cfg(
     # Bazel enforces that a rule is a test rule if and only if its name ends with "_test", so we
     # do not allow overriding this.
     test = is_test(rule_name)
+    if test_frontend != None and not test:
+        fail("test_frontend is only supported for test rules")
     if implicit_targets == None:
         implicit_targets = get_implicit_targets(rule_name)
 
@@ -127,6 +135,7 @@ def with_cfg(
         kind = kind,
         executable = executable,
         test = test,
+        test_frontend = test_frontend,
         implicit_targets = implicit_targets,
         providers = _all_providers(extra_providers),
         native = _is_native(kind),

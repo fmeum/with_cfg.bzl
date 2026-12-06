@@ -85,7 +85,7 @@ def _build(*, rule_info, values, operations, mutable_has_been_built, mutable_ori
     )
 
     # Resetting attributes is not yet supported with the extended rule approach.
-    if bazel_features.rules.rule_extension_apis_available and rule_info.supports_extension and not attrs_to_reset:
+    if bazel_features.rules.rule_extension_apis_available and rule_info.supports_extension and not attrs_to_reset and rule_info.test_frontend == None:
         transitioned_rule = make_transitioned_rule(
             rule_info = rule_info,
             transition = transition,
@@ -107,7 +107,7 @@ def _build(*, rule_info, values, operations, mutable_has_been_built, mutable_ori
         values = values,
         original_settings_label = original_settings_label,
     )
-    frontend = get_frontend(
+    frontend = rule_info.test_frontend or get_frontend(
         executable = rule_info.executable,
         test = rule_info.test,
     )
