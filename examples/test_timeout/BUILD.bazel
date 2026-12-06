@@ -1,0 +1,12 @@
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load(":defs.bzl", "short_timeout_test")
+
+sh_binary(
+    name = "check_timeout",
+    srcs = ["check_timeout.sh"],
+)
+
+short_timeout_test(
+    name = "short_timeout_test",
+    binary = ":check_timeout",
+)
