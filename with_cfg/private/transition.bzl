@@ -11,9 +11,12 @@ _SettingTransitionInfo = provider(fields = [
     "attr_name",
     "write_only",
     "list_typed_write_only",
+    # The value to set if it doesn't come from an attribute, None otherwise. The builder never
+    # passes None as a fixed value, since None means "use the attribute's default".
+    "fixed_value",
 ])
 
-def make_transition(*, operations, original_settings_label):
+def make_transition(*, operations, fixed_values, original_settings_label):
     outputs = [_get_settings_key(setting) for setting in operations]
 
     # Bazel fails to apply a transition that declares an unreadable setting as an input, even if the
@@ -33,6 +36,7 @@ def make_transition(*, operations, original_settings_label):
             attr_name = validate_and_get_attr_name(setting),
             write_only = is_write_only(setting),
             list_typed_write_only = is_list_typed_write_only(setting),
+            fixed_value = fixed_values.get(setting),
         )
         for setting, operation in operations.items()
     ]
@@ -74,7 +78,7 @@ def _transition_base_impl(settings, attr, *, setting_infos, original_settings_la
         setting = info.setting
         operation = info.operation
         key = info.key
-        attr_value = getattr(attr, info.attr_name)
+        attr_value = info.fixed_value if info.fixed_value != None else getattr(attr, info.attr_name)
         if info.write_only:
             # The builder only allows set() for these settings. Bazel rejects None for list-typed
             # options, so set them to [] instead.
