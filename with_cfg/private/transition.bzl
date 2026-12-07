@@ -3,12 +3,13 @@ load(":utils.bzl", "is_label", "is_list", "is_string")
 
 visibility("private")
 
-def make_transition(*, operations, original_settings_label):
+def make_transition(*, operations, fixed_values, original_settings_label):
     keys = [_get_settings_key(setting) for setting in operations]
     if original_settings_label:
         keys.append(str(original_settings_label))
     implementation = _make_transition_impl(
         operations = operations,
+        fixed_values = fixed_values,
         original_settings_label = original_settings_label,
     )
     return transition(
@@ -17,15 +18,16 @@ def make_transition(*, operations, original_settings_label):
         outputs = keys,
     )
 
-def _make_transition_impl(*, operations, original_settings_label):
+def _make_transition_impl(*, operations, fixed_values, original_settings_label):
     return lambda settings, attr: _transition_base_impl(
         settings,
         attr,
         operations = operations,
+        fixed_values = fixed_values,
         original_settings_label = original_settings_label,
     )
 
-def _transition_base_impl(settings, attr, *, operations, original_settings_label):
+def _transition_base_impl(settings, attr, *, operations, fixed_values, original_settings_label):
     # internal_only_reset may be missing if this transition is attached to an extended rule rather
     # than a transitioning alias.
     if original_settings_label and getattr(attr, "internal_only_reset", False):
@@ -45,7 +47,7 @@ def _transition_base_impl(settings, attr, *, operations, original_settings_label
         attr_name = validate_and_get_attr_name(setting)
         key = _get_settings_key(setting)
         current_value = settings[key]
-        attr_value = getattr(attr, attr_name)
+        attr_value = fixed_values[setting] if setting in fixed_values else getattr(attr, attr_name)
 
         # Avoid false positives when setting to None or more complex values by not using
         # 'not is_label(attr_value)'.
