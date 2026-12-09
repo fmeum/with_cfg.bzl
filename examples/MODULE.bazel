@@ -45,7 +45,9 @@ maven.install(
 )
 use_repo(maven, "maven_java_test_suite_example")
 
-# Needed because JavaBuilder at HEAD now requires at least JDK 21, but we test with JDK 17.
+# Needed because the prebuilt Java tools that run on a java_toolchain's java_runtime
+# (JavaBuilder, ImportDepsChecker, GenClass, Turbine) require at least JDK 21 in recent
+# java_tools releases, but //:toolchain_jdk_17 runs them on JDK 17.
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 http_archive(
     name = "legacy_remote_java_tools",
