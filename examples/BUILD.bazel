@@ -1,24 +1,3 @@
-load("@rules_java//toolchains:default_java_toolchain.bzl", "default_java_toolchain")
-
-default_java_toolchain(
-    name = "toolchain_jdk_17",
-    java_runtime = "@rules_java//toolchains:remotejdk_17",
-    deps_checker = "@legacy_remote_java_tools//:ImportDepsChecker",
-    genclass = "@legacy_remote_java_tools//:GenClass",
-    javabuilder = "@legacy_remote_java_tools//:JavaBuilder",
-    jacocorunner = "@legacy_remote_java_tools//:jacoco_coverage_runner_filegroup",
-    header_compiler = "@legacy_remote_java_tools//:TurbineDirect",
-    source_version = "17",
-    target_version = "17",
-)
-
-default_java_toolchain(
-    name = "toolchain_jdk_21",
-    java_runtime = "@rules_java//toolchains:remotejdk_21",
-    source_version = "21",
-    target_version = "21",
-)
-
 alias(
     name = "bzl_library",
     actual = "@with_cfg.bzl//:with_cfg",

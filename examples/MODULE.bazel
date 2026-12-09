@@ -28,11 +28,6 @@ single_version_override(
 # Not a direct dep, update to fix compatibility with --incompatible_autoload_externally=.
 bazel_dep(name = "rules_foreign_cc", version = "0.15.1")
 
-register_toolchains(
-    "//:toolchain_jdk_17_definition",
-    "//:toolchain_jdk_21_definition",
-)
-
 maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
 maven.install(
     name = "maven_java_test_suite_example",
@@ -44,16 +39,3 @@ maven.install(
     ],
 )
 use_repo(maven, "maven_java_test_suite_example")
-
-# Needed because the prebuilt Java tools that run on a java_toolchain's java_runtime
-# (JavaBuilder, ImportDepsChecker, GenClass, Turbine) require at least JDK 21 in recent
-# java_tools releases, but //:toolchain_jdk_17 runs them on JDK 17.
-http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
-http_archive(
-    name = "legacy_remote_java_tools",
-    url = "https://github.com/bazelbuild/java_tools/releases/download/java_v17.0/java_tools-v17.0.zip",
-    sha256 = "9a441ca2d4ae393edd305b0e465b0ed8ee86b22123c41c26455fb856bf9bc897",
-)
-
-# Deps only required by legacy_remote_java_tools.
-bazel_dep(name = "protobuf", version = "33.5", repo_name = "com_google_protobuf")
