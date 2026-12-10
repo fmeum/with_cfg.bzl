@@ -1,0 +1,57 @@
+load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
+load("@with_cfg.bzl", "original_settings")
+load("//resettable_exec:defs.bzl", "NEEDS_SCOPES", "same_configuration", "same_exec_configuration", "tool")
+load(":defs.bzl", "mixed_uses_tools", "project_and_target_filegroup", "target_filegroup")
+
+string_flag(
+    name = "project_flag",
+    build_setting_default = "original",
+    scope = "project",
+)
+
+original_settings(name = "shared_original_settings")
+
+original_settings(name = "mixed_original_settings")
+
+tool(name = "inside")
+
+project_and_target_filegroup(
+    name = "project_and_target",
+    srcs = [
+        ":inside",
+        "//resettable_exec:outside",
+    ],
+)
+
+target_filegroup(
+    name = "target",
+    srcs = [
+        ":inside",
+        "//resettable_exec:outside",
+    ],
+)
+
+# Outside the project, the project-scoped setting and its record are reset,
+# while the target-scoped setting and its record remain.
+same_configuration(
+    name = "project_check",
+    a = ":project_and_target",
+    b = ":target",
+    different = [":inside"],
+    same = ["//resettable_exec:outside"],
+    target_compatible_with = NEEDS_SCOPES,
+)
+
+mixed_uses_tools(
+    name = "mixed",
+    tools = ["//resettable_exec:tool"],
+)
+
+# Below the exec transition, the reset restores the settings that the exec
+# transition keeps, and the others no longer apply.
+same_exec_configuration(
+    name = "mixed_check",
+    expected = "//resettable_exec:tool",
+    target_compatible_with = NEEDS_SCOPES,
+    targets = [":mixed"],
+)

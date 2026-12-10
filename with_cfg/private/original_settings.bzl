@@ -1,4 +1,10 @@
-load(":original_settings_rule.bzl", _original_settings = "original_settings")
+load(
+    ":original_settings_rule.bzl",
+    "SCOPES",
+    "original_settings_name",
+    "original_settings_without_scope_default",
+    _original_settings = "original_settings",
+)
 
 visibility("//with_cfg")
 
@@ -32,11 +38,37 @@ def original_settings(*, name):
     )
     ```
 
+    The original values are recorded in one build setting per `scope` of the modified settings.
+    Bazel 9 and later reset each of them at the same boundaries as the settings it records, so that
+    it doesn't configure targets below them a second time and doesn't reset settings to values that
+    no longer apply:
+    * `<name>_universal`, `<name>_target` and `<name>_project`: settings with the respective
+      `scope`.
+    * `<name>`: user-defined build settings that don't set `scope` and whose rule, like those of
+      bazel_skylib, has a `scope` attribute that defaults to `"universal"`.
+    * `<name>_default`: user-defined build settings that don't set `scope` and whose rule has no
+      `scope` attribute or no default for it.
+
+    See `resettable()` on [`with_cfg`](#with_cfg) for how settings are assigned a scope.
+
     Args:
       name: The name of the target.
     """
-    _original_settings(
-        name = name,
-        build_setting_default = "",
-        visibility = ["//visibility:private"],
-    )
+    for scope in [None] + SCOPES:
+        if scope == None:
+            # Leaves scope at its default of "universal".
+            kwargs = {}
+            record_rule = _original_settings
+        elif scope == "default":
+            # Leaves scope unset without a default.
+            kwargs = {}
+            record_rule = original_settings_without_scope_default
+        else:
+            kwargs = {"scope": scope}
+            record_rule = _original_settings
+        record_rule(
+            name = original_settings_name(name, scope),
+            build_setting_default = "",
+            visibility = ["//visibility:private"],
+            **kwargs
+        )
