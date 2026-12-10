@@ -12,6 +12,7 @@ RuleInfo = provider(fields = [
     "supports_extension",
     "supports_inheritance",
     "test",
+    "test_frontend",
 ])
 
 ArgsInfo = provider(fields = [
