@@ -2,7 +2,7 @@ load("@bazel_features//:features.bzl", "bazel_features")
 load(":extend.bzl", "make_transitioned_rule")
 load(":frontend.bzl", "get_frontend")
 load(":select.bzl", "map_attr")
-load(":setting.bzl", "validate_and_get_attr_name")
+load(":setting.bzl", "find_attr_name_collision")
 load(":transition.bzl", "make_transition")
 load(":transitioning_alias.bzl", "make_transitioning_alias")
 load(":utils.bzl", "is_label", "is_list")
@@ -125,7 +125,11 @@ def _build(*, rule_info, values, operations, mutable_has_been_built, mutable_ori
 def _record_setting(operation, setting, value, *, self, values, operations, mutable_has_been_built, overrides_allowed):
     if mutable_has_been_built[0]:
         fail("{}() can only be called before build()".format(operation))
-    validate_and_get_attr_name(setting)
+    collision = find_attr_name_collision(setting, values)
+    if collision != None:
+        fail(("Cannot {} setting '{}' because it maps to the same internal attribute name as " +
+              "setting '{}', which has already been added to this builder. Please file an issue " +
+              "at https://github.com/fmeum/with_cfg.bzl.").format(operation, setting, collision))
     if setting in values:
         if setting in overrides_allowed:
             overrides_allowed.pop(setting)

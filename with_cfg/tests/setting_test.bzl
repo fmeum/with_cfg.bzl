@@ -1,5 +1,5 @@
 load("@rules_testing//lib:test_suite.bzl", "test_suite")
-load("//with_cfg/private:setting.bzl", "get_attr_type", "validate_and_get_attr_name")
+load("//with_cfg/private:setting.bzl", "find_attr_name_collision", "get_attr_type", "validate_and_get_attr_name")
 
 _GET_ATTR_TYPE_TEST_CASES = [
     (None, "string_list"),
@@ -81,10 +81,24 @@ def _validate_attr_name_test(env):
         env.expect.that_bool(_is_valid_identifier(str(hash(str(value))))).equals(hash_is_valid)
         env.expect.that_bool(_is_valid_identifier(validate_and_get_attr_name(value))).equals(True)
 
+def _find_attr_name_collision_test(env):
+    # Starlark's hash() of a string is Java's String.hashCode(), for which "Aa" and "BB" collide.
+    aa = Label("//Aa:flag")
+    bb = Label("//BB:flag")
+    env.expect.that_int(hash(str(aa))).equals(hash(str(bb)))
+    env.expect.that_str(validate_and_get_attr_name(aa)).equals(validate_and_get_attr_name(bb))
+
+    env.expect.that_str(str(find_attr_name_collision(bb, [Label("//other:flag"), "platforms", aa]))).equals(str(aa))
+    env.expect.that_str(str(find_attr_name_collision(bb, [Label("//other:flag"), "platforms"]))).equals("None")
+
+    # A setting doesn't collide with itself, which is checked separately.
+    env.expect.that_str(str(find_attr_name_collision(aa, [aa]))).equals("None")
+
 def setting_test_suite(name):
     test_suite(
         name = name,
         basic_tests = [
+            _find_attr_name_collision_test,
             _get_attr_name_test,
             _get_attr_type_test,
             _validate_attr_name_test,
