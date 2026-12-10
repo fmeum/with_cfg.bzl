@@ -1,0 +1,51 @@
+"""Values decoded from Starlark repr output."""
+
+# TODO(https://github.com/bazelbuild/bazel/pull/30373): Move the generic mappers into
+# select.bzl once all supported Bazel versions accept type parameters on def. The exported
+# value aliases also have to be visible to rewrite.bzl and setting.bzl.
+type Scalar = str | int | bool | Label | None
+type ListOrScalar = list[Scalar] | Scalar
+type CompoundValue = ExactDict[Scalar, ListOrScalar] | ListOrScalar
+type ParsedElement = CompoundValue | ExactDict[Scalar, CompoundValue]
+# Dictionary pieces can have either tag; other values require the plain tag.
+type _SelectPiece = tuple[Literal[True], ExactDict[Scalar, CompoundValue]] | tuple[Literal[False], ParsedElement]
+
+type LocationValue = ParsedElement | list[object] | dict[object, object]
+type DependencyLabel = str | Label
+type DependencyValue = None | DependencyLabel | list[DependencyLabel] | ExactDict[DependencyLabel, object]
+
+type _Piece[P, S] = tuple[Literal[True], S] | tuple[Literal[False], P]
+def _map_selected[T, R](func: Callable[[T], R], branches: Mapping[Scalar, T]) -> dict[str | Label, R]: ...
+
+# Bazel concatenates the mapped pieces: two "x" results can produce "xx".
+# Promote the result to a type that includes the concatenation.
+def map_attr[
+        R: (str, list[str], ExactDict[str, str], ParsedElement, DependencyValue, LocationValue, object),
+](func: Callable[[object], R], attribute: object) -> R | select[R]: ...
+
+def map_parsed_select[
+        R: (str, list[str], ExactDict[str, str], ParsedElement, DependencyValue, LocationValue, object),
+](func: Callable[[ParsedElement], R], value: select[object]) -> select[R]: ...
+
+# The shared composer only consumes mapped values; strategies never reevaluate callbacks.
+def _map_select_pieces[R](func: Callable[[ParsedElement], R], value: select[object]) -> list[_Piece[R, dict[str | Label, R]]]: ...
+def _compose_mapped[P, S](
+        items: Sequence[_Piece[P, dict[str | Label, P]]],
+        make_selected: Callable[[dict[str | Label, P]], S],
+        join: Callable[[S, P | S, bool, bool], S],
+) -> S: ...
+
+def _select_values[R](branches: dict[str | Label, R]) -> select[R]: ...
+def _join_dynamic[
+        R: (str, list[str], ExactDict[str, str], ParsedElement, DependencyValue, LocationValue, object),
+](result: select[R], part: R | select[R], prepend: bool, use_union: bool) -> select[R]: ...
+
+type _StringListSelect = select[list[str], Literal["list"]]
+def map_string_list_select(func: Callable[[object], list[str]], value: select[object]) -> _StringListSelect: ...
+def _select_string_lists(branches: dict[str | Label, list[str]]) -> _StringListSelect: ...
+def _join_string_lists(result: _StringListSelect, part: list[str] | _StringListSelect, prepend: bool, _use_union: bool) -> _StringListSelect: ...
+
+type _DictSelect[K, V] = select[dict[K, V], Literal["dict"]]
+def map_dict_attr[K, V](func: Callable[[object], ExactDict[K, V]], attribute: object) -> ExactDict[K, V] | _DictSelect[K, V]: ...
+def _select_dicts[K, V](branches: dict[str | Label, ExactDict[K, V]]) -> _DictSelect[K, V]: ...
+def _join_dicts[K, V](result: _DictSelect[K, V], part: ExactDict[K, V] | _DictSelect[K, V], prepend: bool, _use_union: bool) -> _DictSelect[K, V]: ...
