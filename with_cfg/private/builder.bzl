@@ -2,10 +2,10 @@ load("@bazel_features//:features.bzl", "bazel_features")
 load(":extend.bzl", "make_transitioned_rule")
 load(":frontend.bzl", "get_frontend")
 load(":select.bzl", "map_attr")
-load(":setting.bzl", "validate_and_get_attr_name")
+load(":setting.bzl", "get_attr_type", "validate_and_get_attr_name")
 load(":transition.bzl", "make_transition")
 load(":transitioning_alias.bzl", "make_transitioning_alias")
-load(":utils.bzl", "is_label", "is_list")
+load(":utils.bzl", "is_label", "is_list", "is_select")
 load(":wrapper.bzl", "make_wrapper")
 
 visibility("private")
@@ -79,8 +79,22 @@ def _build(*, rule_info, values, operations, mutable_has_been_built, mutable_ori
     if attrs_to_reset and not original_settings_label:
         fail("reset_on_attrs() can only be used together with resettable()")
 
+    # Bazel limits rules to 200 attributes, so values that don't need to be resolved by a rule
+    # attribute are passed to the transition directly.
+    fixed_values = {
+        setting: value
+        for setting, value in values.items()
+        if _is_fixed_value(value)
+    }
+    values = {
+        setting: value
+        for setting, value in values.items()
+        if setting not in fixed_values
+    }
+
     transition = make_transition(
         operations = operations,
+        fixed_values = fixed_values,
         original_settings_label = original_settings_label,
     )
 
@@ -121,6 +135,13 @@ def _build(*, rule_info, values, operations, mutable_has_been_built, mutable_ori
     )
 
     return wrapper, transitioning_alias
+
+def _is_fixed_value(value):
+    # select() is only resolved by an attribute. None means "use the attribute's default", which
+    # the transition would otherwise see as a literal None. Label-typed attributes resolve string
+    # elements (e.g. [Label("//:p1"), ":p2"]) relative to the package of the target.
+    # get_attr_type also rejects unsupported types at load time.
+    return not is_select(value) and value != None and get_attr_type(value) not in ("label", "label_list")
 
 def _record_setting(operation, setting, value, *, self, values, operations, mutable_has_been_built, overrides_allowed):
     if mutable_has_been_built[0]:
