@@ -47,9 +47,8 @@ def _transition_base_impl(settings, attr, *, operations, original_settings_label
         current_value = settings[key]
         attr_value = getattr(attr, attr_name)
 
-        # Bazel rejects None for list-typed options, so set them to [] instead. Bazel unsets other
-        # native options if they are nullable (e.g. --fdo_profile) and resets them to their
-        # default value otherwise.
+        # Bazel rejects None for list-typed options, so set them to [] instead. Other native options
+        # are unset, which is only valid for options that can be unset (e.g. --fdo_profile).
         if attr_value == None and is_list(current_value):
             attr_value = []
 
