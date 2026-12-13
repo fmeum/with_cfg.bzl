@@ -2,7 +2,7 @@ load("@bazel_features//:features.bzl", "bazel_features")
 load(":extend.bzl", "make_transitioned_rule")
 load(":frontend.bzl", "get_frontend")
 load(":select.bzl", "map_attr")
-load(":setting.bzl", "validate_and_get_attr_name")
+load(":setting.bzl", "is_write_only", "validate_and_get_attr_name")
 load(":transition.bzl", "make_transition")
 load(":transitioning_alias.bzl", "make_transitioning_alias")
 load(":utils.bzl", "is_label", "is_list")
@@ -79,6 +79,12 @@ def _build(*, rule_info, values, operations, mutable_has_been_built, mutable_ori
     if attrs_to_reset and not original_settings_label:
         fail("reset_on_attrs() can only be used together with resettable()")
 
+    write_only_settings = [setting for setting in operations if is_write_only(setting)]
+    if original_settings_label and write_only_settings:
+        fail("resettable() can't be used together with {} because Bazel doesn't let transitions read their original values".format(
+            ", ".join(["'{}'".format(setting) for setting in write_only_settings]),
+        ))
+
     transition = make_transition(
         operations = operations,
         original_settings_label = original_settings_label,
@@ -126,6 +132,8 @@ def _record_setting(operation, setting, value, *, self, values, operations, muta
     if mutable_has_been_built[0]:
         fail("{}() can only be called before build()".format(operation))
     validate_and_get_attr_name(setting)
+    if operation != "set" and is_write_only(setting):
+        fail("Cannot {} setting '{}' because Bazel doesn't let transitions read its current value, use set() instead".format(operation, setting))
     if setting in values:
         if setting in overrides_allowed:
             overrides_allowed.pop(setting)
