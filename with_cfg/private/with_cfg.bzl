@@ -56,7 +56,9 @@ def with_cfg(
         corresponding native Bazel flag (e.g. `--java_runtime_version`) is set to `value`. If
         `setting` is a [`Label`](https://bazel.build/rules/lib/builtins/Label) of a [user-defined
         build setting](https://bazel.build/extending/config#user-defined-build-settings), then that
-        setting is set to `value`. `value` can be a `select` expression.
+        setting is set to `value`. `value` can be a `select` expression. If `value` is `None`,
+        list-valued settings are set to `[]` and other native options are unset. Only use `None`
+        for native options that can be unset, such as `fdo_profile`.
       * `extend(setting, value)`: Like `set`, but instead of setting the setting to `value`, the
         entries of `value` are appended to the current value if it doesn't already have them as a
         suffix. `value` has to be a list or a `select` expression evaluating to a list. This is

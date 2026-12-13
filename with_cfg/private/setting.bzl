@@ -65,7 +65,12 @@ def get_attr_type(attr):
         if attr_type:
             return attr_type
 
-    # Empty lists, None, and selectors with no values use a string_list.
+    # If all values are None, use a label attribute as its default value is None. The transition
+    # turns None into [] for list-typed settings.
+    if values and all([value == None for value in values]):
+        return "label"
+
+    # Empty lists use a string_list.
     return "string_list"
 
 def _get_type_as_attr_type(value):
