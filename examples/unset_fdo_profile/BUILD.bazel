@@ -1,0 +1,85 @@
+load("@with_cfg.bzl", "original_settings")
+load(":defs.bzl", "app", "observed_options", "observer", "options_check", "resettable", "resettable_reset", "unset", "unset_macro")
+
+observed_options(
+    name = "observed_options",
+    build_setting_default = "{}",
+)
+
+original_settings(name = "original_settings")
+
+# Only used as the value of --fdo_profile, which nothing in this package reads.
+filegroup(name = "profile")
+
+observer(name = "observer")
+
+app(
+    name = "app",
+    dep = ":observer",
+)
+
+options_check(
+    name = "app_check",
+    expected = {
+        "copt": ["-g"],
+        "fdo_profile": ":profile",
+        "host_copt": ["-O3"],
+    },
+    target = ":app",
+)
+
+unset(
+    name = "unset",
+    dep = ":observer",
+)
+
+app(
+    name = "app_with_unset",
+    dep = ":unset",
+)
+
+options_check(
+    name = "app_with_unset_check",
+    expected = {
+        "copt": ["-g"],
+        "fdo_profile": None,
+        "host_copt": [],
+    },
+    target = ":app_with_unset",
+)
+
+unset_macro(
+    name = "unset_macro",
+    dep = ":observer",
+)
+
+app(
+    name = "app_with_unset_macro",
+    dep = ":unset_macro",
+)
+
+options_check(
+    name = "app_with_unset_macro_check",
+    expected = {
+        "copt": ["-g"],
+        "fdo_profile": None,
+        "host_copt": [],
+    },
+    target = ":app_with_unset_macro",
+)
+
+resettable_reset(
+    name = "observer_reset",
+    exports = ":observer",
+)
+
+resettable(
+    name = "resettable",
+    dep = ":observer_reset",
+)
+
+options_check(
+    name = "resettable_check",
+    expected = {"fdo_profile": None},
+    target = ":resettable",
+)

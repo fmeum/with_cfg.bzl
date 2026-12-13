@@ -47,6 +47,12 @@ def _transition_base_impl(settings, attr, *, operations, original_settings_label
         current_value = settings[key]
         attr_value = getattr(attr, attr_name)
 
+        # Bazel rejects None for list-typed options, so set them to [] instead. Bazel unsets other
+        # native options if they are nullable (e.g. --fdo_profile) and resets them to their
+        # default value otherwise.
+        if attr_value == None and is_list(current_value):
+            attr_value = []
+
         # Avoid false positives when setting to None or more complex values by not using
         # 'not is_label(attr_value)'.
         if is_label(current_value) and is_string(attr_value):
@@ -138,9 +144,11 @@ def _get_settings_key(setting):
     else:
         fail("Expected Label or string, got: {} ({})".format(setting, type(setting)))
 
+# None has to be preserved so that a reset unsets nullable options such as --fdo_profile again
+# instead of setting them to a label named "None".
 _STARLARK_TYPES = {
     type(t): None
-    for t in [True, "", 0, 0.0, []]
+    for t in [True, "", 0, 0.0, [], None]
 }
 
 def _encode_settings(settings):

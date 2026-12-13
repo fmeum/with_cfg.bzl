@@ -2,9 +2,9 @@ load("@rules_testing//lib:test_suite.bzl", "test_suite")
 load("//with_cfg/private:setting.bzl", "get_attr_type", "validate_and_get_attr_name")
 
 _GET_ATTR_TYPE_TEST_CASES = [
-    (None, "string_list"),
+    (None, "label"),
     ([], "string_list"),
-    (select({"//conditions:default": None}), "string_list"),
+    (select({"//conditions:default": None}), "label"),
     (select({"//conditions:default": []}), "string_list"),
     (True, "bool"),
     (select({"//conditions:default": True}), "bool"),
