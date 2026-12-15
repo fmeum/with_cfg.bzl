@@ -12,8 +12,22 @@ def make_transition(*, operations, original_settings_label):
     if original_settings_label:
         inputs.append(str(original_settings_label))
         outputs.append(str(original_settings_label))
+
+    # These only depend on the setting, so compute them once here rather than every time Bazel
+    # applies the transition.
+    setting_infos = [
+        struct(
+            setting = setting,
+            operation = operation,
+            key = _get_settings_key(setting),
+            attr_name = validate_and_get_attr_name(setting),
+            write_only = is_write_only(setting),
+            list_typed_write_only = is_list_typed_write_only(setting),
+        )
+        for setting, operation in operations.items()
+    ]
     implementation = _make_transition_impl(
-        operations = operations,
+        setting_infos = setting_infos,
         original_settings_label = original_settings_label,
     )
     return transition(
@@ -22,15 +36,15 @@ def make_transition(*, operations, original_settings_label):
         outputs = outputs,
     )
 
-def _make_transition_impl(*, operations, original_settings_label):
+def _make_transition_impl(*, setting_infos, original_settings_label):
     return lambda settings, attr: _transition_base_impl(
         settings,
         attr,
-        operations = operations,
+        setting_infos = setting_infos,
         original_settings_label = original_settings_label,
     )
 
-def _transition_base_impl(settings, attr, *, operations, original_settings_label):
+def _transition_base_impl(settings, attr, *, setting_infos, original_settings_label):
     # internal_only_reset may be missing if this transition is attached to an extended rule rather
     # than a transitioning alias.
     if original_settings_label and getattr(attr, "internal_only_reset", False):
@@ -46,14 +60,15 @@ def _transition_base_impl(settings, attr, *, operations, original_settings_label
             return {}
 
     new_settings = {}
-    for setting, operation in operations.items():
-        attr_name = validate_and_get_attr_name(setting)
-        key = _get_settings_key(setting)
-        attr_value = getattr(attr, attr_name)
-        if is_write_only(setting):
+    for info in setting_infos:
+        setting = info.setting
+        operation = info.operation
+        key = info.key
+        attr_value = getattr(attr, info.attr_name)
+        if info.write_only:
             # The builder only allows set() for these settings. Bazel rejects None for list-typed
             # options, so set them to [] instead.
-            if attr_value == None and is_list_typed_write_only(setting):
+            if attr_value == None and info.list_typed_write_only:
                 attr_value = []
             new_settings[key] = attr_value
             continue
