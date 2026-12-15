@@ -3,6 +3,16 @@ load(":utils.bzl", "is_label", "is_list", "is_string")
 
 visibility("private")
 
+# Uses less memory than a struct, which matters since there is one per setting and transition.
+_SettingTransitionInfo = provider(fields = [
+    "setting",
+    "operation",
+    "key",
+    "attr_name",
+    "write_only",
+    "list_typed_write_only",
+])
+
 def make_transition(*, operations, original_settings_label):
     outputs = [_get_settings_key(setting) for setting in operations]
 
@@ -16,7 +26,7 @@ def make_transition(*, operations, original_settings_label):
     # These only depend on the setting, so compute them once here rather than every time Bazel
     # applies the transition.
     setting_infos = [
-        struct(
+        _SettingTransitionInfo(
             setting = setting,
             operation = operation,
             key = _get_settings_key(setting),
