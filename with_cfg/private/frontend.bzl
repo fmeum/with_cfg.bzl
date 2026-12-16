@@ -1,7 +1,7 @@
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load(":providers.bzl", "FrontendInfo")
 
-visibility("private")
+visibility("//with_cfg/...")
 
 def get_frontend(*, executable, test):
     if test:
@@ -102,6 +102,9 @@ _frontend_test_attrs = {
 
 _frontend_executable = rule(_frontend_impl, attrs = _frontend_attrs, executable = True)
 _frontend_test = rule(_frontend_impl, attrs = _frontend_attrs | _frontend_test_attrs, test = True)
+
+# Public parent for callers that configure the outer test action.
+frontend_test = _frontend_test
 
 def _frontend_default(*, name, exports, **kwargs):
     native.alias(

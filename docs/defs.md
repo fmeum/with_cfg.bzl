@@ -2,6 +2,30 @@
 
 
 
+<a id="frontend_test"></a>
+
+## frontend_test
+
+<pre>
+load("@with_cfg.bzl", "frontend_test")
+
+frontend_test(<a href="#frontend_test-name">name</a>, <a href="#frontend_test-data">data</a>, <a href="#frontend_test-env">env</a>, <a href="#frontend_test-env_inherit">env_inherit</a>, <a href="#frontend_test-exports">exports</a>)
+</pre>
+
+
+
+**ATTRIBUTES**
+
+
+| Name  | Description | Type | Mandatory | Default |
+| :------------- | :------------- | :------------- | :------------- | :------------- |
+| <a id="frontend_test-name"></a>name |  A unique name for this target.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
+| <a id="frontend_test-data"></a>data |  -   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
+| <a id="frontend_test-env"></a>env |  -   | <a href="https://bazel.build/rules/lib/core/dict">Dictionary: String -> String</a> | optional |  `{}`  |
+| <a id="frontend_test-env_inherit"></a>env_inherit |  -   | List of strings | optional |  `[]`  |
+| <a id="frontend_test-exports"></a>exports |  -   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
+
+
 <a id="original_settings"></a>
 
 ## original_settings
@@ -57,7 +81,7 @@ original_settings(
 <pre>
 load("@with_cfg.bzl", "with_cfg")
 
-with_cfg(<a href="#with_cfg-kind">kind</a>, *, <a href="#with_cfg-executable">executable</a>, <a href="#with_cfg-implicit_targets">implicit_targets</a>, <a href="#with_cfg-extra_providers">extra_providers</a>)
+with_cfg(<a href="#with_cfg-kind">kind</a>, *, <a href="#with_cfg-executable">executable</a>, <a href="#with_cfg-implicit_targets">implicit_targets</a>, <a href="#with_cfg-extra_providers">extra_providers</a>, <a href="#with_cfg-test_frontend">test_frontend</a>)
 </pre>
 
 Creates a new rule out of an existing one with modified Bazel flags or build settings.
@@ -87,6 +111,7 @@ my_foo_binary, _my_foo_binary_internal = with_cfg(
 | <a id="with_cfg-executable"></a>executable |  Whether the base rule is executable.<br><br>Defaults to `True` if the name of the base rule name ends with `_binary`.   |  `None` |
 | <a id="with_cfg-implicit_targets"></a>implicit_targets |  A list of patterns of implicit targets provided by the base rule.<br><br>A pattern is evaluated with `format` and supplied the following variables: <ul>   <li>`{name}`: The full name of the target (e.g. `subdir/my_target`).   <li>`{basename}`: The basename of the target (e.g. `my_target`).   <li>`{dirprefix}`: The directory prefix of the target (e.g. `subdir/`, usually empty). </ul> Not required for rules shipped with Bazel (`cc_*`, `java_*`).   |  `None` |
 | <a id="with_cfg-extra_providers"></a>extra_providers |  Additional providers to forward from the base rule or macro.   |  `[]` |
+| <a id="with_cfg-test_frontend"></a>test_frontend |  Optional test rule inheriting the public `frontend_test` rule. This selects the wrapper implementation even for extendable rules. An incoming transition on the supplied frontend configures the actual test action as well as its dependencies. It must preserve the inherited attributes and provider contract. Only supported for tests.   |  `None` |
 
 **RETURNS**
 

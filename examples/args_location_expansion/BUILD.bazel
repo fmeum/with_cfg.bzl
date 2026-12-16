@@ -1,6 +1,6 @@
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("//args_location_expansion/rules:defs.bzl", "write_settings_rule")
-load(":doubly_transitioned_test.bzl", "doubly_transitioned_test")
+load(":doubly_transitioned_test.bzl", "doubly_transitioned_test", "has_test_frontend")
 
 write_settings_rule(
     name = "single_rule",
@@ -50,7 +50,7 @@ doubly_transitioned_test(
     env = select({
         "@platforms//os:windows": {"NUM_RUNFILES": "11"},
         "//conditions:default": {"NUM_RUNFILES": "12"},
-    }),
+    }) | {"EXPECT_TEST_FRONTEND": "outer" if has_test_frontend else ""},
     toolchains = [
         ":single_rule",
     ],

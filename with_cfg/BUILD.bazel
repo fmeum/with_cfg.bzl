@@ -8,6 +8,7 @@ bzl_library(
     srcs = ["defs.bzl"],
     visibility = ["//visibility:public"],
     deps = [
+        "//with_cfg/private:frontend",
         "//with_cfg/private:original_settings",
         "//with_cfg/private:with_cfg",
     ],
