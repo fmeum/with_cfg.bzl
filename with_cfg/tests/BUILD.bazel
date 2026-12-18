@@ -1,8 +1,11 @@
 load("//:with_cfg.bzl", "original_settings")
+load(":fixed_value_test.bzl", "fixed_value_test_suite")
 load(":rewrite_test.bzl", "rewrite_test_suite")
 load(":rule_test.bzl", "rule_test_suite")
 load(":select_test.bzl", "select_test_suite")
 load(":setting_test.bzl", "setting_test_suite")
+
+fixed_value_test_suite(name = "fixed_value_test")
 
 rewrite_test_suite(name = "rewrite_test")
 
